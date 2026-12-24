@@ -1,6 +1,6 @@
 DEFAULT_IGNORED_DIRS = {
     ".git", ".svn", ".hg",
-    "node_modules", "__pycache__", ".venv", "venv", "env", "myenv", "myvenv"
+    "node_modules", "__pycache__", ".venv", "venv", "env", "myenv", "myvenv",
     "build", "dist", "out", "target",
     ".idea", ".vscode", ".pytest_cache", ".mypy_cache",
     "vendor",

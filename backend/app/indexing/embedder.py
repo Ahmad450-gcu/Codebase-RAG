@@ -19,7 +19,8 @@ class SentenceTransformerEmbedder:
 
         self.model = SentenceTransformer(model_name, device="cpu")
         self.batch_size = batch_size
-        self.dimension = self.model.get_sentence_embedding_dimension()
+        get_dimension = getattr(self.model, "get_embedding_dimension", None) or self.model.get_sentence_embedding_dimension
+        self.dimension = get_dimension()
         self.query_prefix = next((p for key, p in self.QUERY_PREFIXES.items() if key in model_name.lower()), "")
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:

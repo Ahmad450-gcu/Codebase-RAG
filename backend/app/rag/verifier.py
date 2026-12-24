@@ -40,6 +40,11 @@ def split_name(name: str) -> tuple[str | None, str]:
     parts = re.split(r"\.|::", name.strip().removesuffix("()"))
     return (parts[-2] if len(parts) > 1 else None), parts[-1]
 
+def assignment_pattern(name: str) -> re.Pattern:
+    # NAME = ..., NAME: type = ..., const NAME = ..., #define NAME
+    escaped = re.escape(name)
+    return re.compile(rf"(^|\n)\s*(export\s+)?((const|let|var|static|constexpr)\s+[\w:<>\s]*?)?{escaped}\s*(:[^=\n]+)?=(?!=)|#define\s+{escaped}\b")
+
 def is_file_name(token: str) -> bool:
     return token.lower().endswith(_KNOWN_EXTENSIONS) and " " not in token
 
@@ -60,6 +65,12 @@ class AnswerVerifier:
         matches = [f[0] for f in self.store.list_files(repo_id) if f[0].endswith("/" + path)]
         return matches[0] if len(matches) == 1 else None
 
+    def find_assignment(self, repo_id: int, name: str, preferred_file: str | None):
+        pattern = assignment_pattern(name)
+        matches = [c for c in self.store.module_chunks_mentioning(repo_id, name) if pattern.search(c.chunk.source)]
+        preferred = [c for c in matches if c.chunk.file_path == preferred_file]
+        return (preferred or matches or [None])[0]
+
     def check_reference(self, repo_id: int, ref: CodeReference) -> ReferenceCheck:
         resolved_file = self.resolve_file(repo_id, ref.file_path) if ref.file_path else None
         owner, name = split_name(ref.name)
@@ -78,6 +89,10 @@ class AnswerVerifier:
                 s for s in symbols if s.chunk.parent_class is None
             ]
         missing_file = bool(ref.file_path) and resolved_file is None
+        if not symbols and owner is None:
+            constant = self.find_assignment(repo_id, name, resolved_file)
+            if constant is not None:
+                return ReferenceCheck(ref, True, constant.chunk.file_path)
         if not symbols:
             where = f" (and `{ref.file_path}` does not exist either)" if missing_file else ""
             return ReferenceCheck(ref, False, resolved_file, issue=Issue(

@@ -64,3 +64,25 @@ def test_unreferenced_unknown_identifier_in_answer_is_flagged(components, indexe
 
 def test_plain_words_in_backticks_are_not_flagged(components, indexed_repo):
     assert verify(components, indexed_repo, "Pass a `token` and get a `username` back.", []).verified
+
+
+def test_module_level_constant_reference_verifies(components, indexed_repo):
+    result = verify(components, indexed_repo, "", [CodeReference(name="SECRET", file_path="app/tokens.py")])
+    assert result.verified
+    assert result.references[0].resolved_file == "app/tokens.py"
+
+
+def test_name_that_is_only_used_not_assigned_is_still_flagged(components, indexed_repo):
+    result = verify(components, indexed_repo, "", [CodeReference(name="PermissionError", file_path="app/auth.py")])
+    assert result.issues[0].kind == "symbol_not_found"
+
+
+def test_assignment_pattern_covers_common_languages():
+    from app.rag.verifier import assignment_pattern
+
+    assert assignment_pattern("LIMIT").search("LIMIT = 5")
+    assert assignment_pattern("LIMIT").search("LIMIT: int = 5")
+    assert assignment_pattern("LIMIT").search("export const LIMIT = 5;")
+    assert assignment_pattern("LIMIT").search("static constexpr int LIMIT = 5;")
+    assert assignment_pattern("LIMIT").search("#define LIMIT 5")
+    assert not assignment_pattern("LIMIT").search("if LIMIT == 5:")

@@ -249,6 +249,14 @@ class MetadataStore:
         )
         return [chunk_from_row(r) for r in rows]
 
+    def module_chunks_mentioning(self, repo_id: int, name: str) -> list[StoredChunk]:
+        rows = self._query(
+            f"SELECT {_CHUNK_COLUMNS} FROM chunks WHERE repo_id = ? AND chunk_type IN ('module_level', 'class') "
+            "AND instr(source, ?) > 0",
+            (repo_id, name),
+        )
+        return [chunk_from_row(r) for r in rows]
+
     def mentions_text(self, repo_id: int, text: str) -> bool:
         return bool(self._query(
             "SELECT 1 FROM chunks WHERE repo_id = ? AND instr(source, ?) > 0 LIMIT 1", (repo_id, text),

@@ -4,7 +4,9 @@ Ask questions about a codebase and get answers whose every function, class and f
 
 Codebase RAG combines **structure-aware chunking** (tree-sitter, not token windows), **hybrid retrieval** over a real call/import graph, and a **self-verification loop** that catches hallucinated references and makes the model correct them before the answer is returned. It supports Python, JavaScript/TypeScript and C++, plus Markdown and config files, and runs entirely without a GPU.
 
-![Answer with verified references and the verification trace](docs/screenshot.jpg)
+![An answer with highlighted citations, and the code viewer showing the cited lines and their call graph](docs/screenshot.jpg)
+
+In the web UI, every name an answer cites is highlighted once it has been found in the code. Selecting it opens the exact lines beside the answer, with a map of what calls that function and what it calls; each node in the map opens in turn. While an answer is being worked out, the pipeline's steps (plan, retrieve, draft, verify, correct) appear as they happen.
 
 ## What makes it different
 
@@ -110,6 +112,9 @@ python -m app.cli reindex 1        # only re-embeds changed files
 | `DELETE` | `/api/repos/{id}` | Remove a repository from every store |
 | `POST` | `/api/repos/{id}/search` | Retrieval only: `{"query": "...", "mode": "hybrid" \| "semantic"}` |
 | `POST` | `/api/repos/{id}/query` | Verified answer: `{"question": "...", "conversation_id": "..."}` |
+| `POST` | `/api/repos/{id}/query/stream` | The same, as server-sent events: one per pipeline step as it starts and finishes, then the result |
+| `GET` | `/api/repos/{id}/symbol?name=` | Where a symbol (`func` or `Class.method`) is defined, with its callers and callees |
+| `GET` | `/api/repos/{id}/source?file_path=&start_line=&end_line=` | Lines around a range of an indexed file (files outside the index are refused) |
 | `GET` | `/api/repos/{id}/conversations` | Conversation history for a repository |
 | `GET` | `/api/conversations/{id}/messages` | Messages in a conversation |
 | `GET` | `/api/repos/{id}/graph/neighbors` | Callers, callees and documenting sections of a symbol |

@@ -6,45 +6,42 @@
   <title>Codebase RAG</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-  <aside class="side" id="side">
-    <div class="brand">
-      <span class="logo" aria-hidden="true"></span>
-      <span>Codebase RAG</span>
-    </div>
+  <aside class="rail" id="rail">
+    <div class="wordmark">Codebase RAG</div>
 
     <nav aria-label="Repositories">
-      <div class="side-head">
+      <div class="rail-head">
         <h2>Repositories</h2>
-        <button type="button" class="ghost small" id="open-add">Add</button>
+        <button type="button" class="quiet" id="open-add">Add</button>
       </div>
       <ul id="repo-list" class="list"></ul>
-      <p id="repo-empty" class="faint">Nothing indexed yet.</p>
+      <p id="repo-empty" class="rail-note" hidden>Nothing indexed yet.</p>
     </nav>
 
     <form id="add-repo" class="add" hidden>
       <div class="seg" role="tablist" aria-label="Source">
-        <button type="button" class="tab active" data-source="git_url" role="tab">Git URL</button>
-        <button type="button" class="tab" data-source="path" id="path-tab" role="tab">Local path</button>
+        <button type="button" class="tab on" data-source="git_url" role="tab">Git URL</button>
+        <button type="button" class="tab" data-source="path" id="path-tab" role="tab">Local folder</button>
       </div>
       <label for="repo-source" class="sr">Repository source</label>
       <input id="repo-source" placeholder="https://github.com/owner/repo" required autocomplete="off">
       <label for="repo-name" class="sr">Display name</label>
       <input id="repo-name" placeholder="Name (optional)" autocomplete="off">
       <div class="add-actions">
-        <button type="button" class="ghost" id="cancel-add">Cancel</button>
-        <button type="submit" class="primary">Index repository</button>
+        <button type="button" class="quiet" id="cancel-add">Cancel</button>
+        <button type="submit" class="solid">Index</button>
       </div>
       <p id="add-error" class="error" hidden></p>
     </form>
 
     <nav id="conversations-section" aria-label="Conversations" hidden>
-      <div class="side-head">
+      <div class="rail-head">
         <h2>Conversations</h2>
-        <button type="button" class="ghost small" id="new-chat">New</button>
+        <button type="button" class="quiet" id="new-chat">New</button>
       </div>
       <ul id="conversation-list" class="list convo"></ul>
     </nav>
@@ -58,24 +55,30 @@
   </aside>
 
   <main class="main">
-    <header id="repo-header" class="bar">
-      <button type="button" class="ghost menu" id="toggle-side" aria-controls="side" aria-expanded="false">Menu</button>
-      <span class="faint">Select or add a repository.</span>
-    </header>
+    <header id="repo-header" class="top"></header>
     <div id="messages" class="thread"></div>
     <form id="ask" class="composer">
       <div class="box">
         <label for="question" class="sr">Question</label>
         <textarea id="question" rows="1" placeholder="Ask about this codebase" disabled></textarea>
-        <button type="submit" id="ask-button" class="primary" disabled>Ask</button>
+        <button type="submit" id="ask-button" class="solid" disabled>Ask</button>
       </div>
-      <div class="hint">
-        <label class="check"><input type="checkbox" id="show-trace"> Open the verification trace</label>
-        <span class="faint">Enter to send, Shift+Enter for a new line</span>
-      </div>
+      <p class="hint">Enter sends, Shift+Enter adds a line. Highlighted names open the code they refer to.</p>
     </form>
   </main>
 
+  <aside id="viewer" class="viewer" aria-label="Code viewer" hidden>
+    <header class="viewer-top">
+      <div class="viewer-title">
+        <h2 id="viewer-name"></h2>
+        <p id="viewer-path"></p>
+      </div>
+      <button type="button" class="quiet" id="viewer-close">Close</button>
+    </header>
+    <div id="viewer-body" class="viewer-body"></div>
+  </aside>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

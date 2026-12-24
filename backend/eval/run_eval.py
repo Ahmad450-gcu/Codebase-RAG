@@ -69,13 +69,14 @@ def evaluate_retrieval(services, repo_id: int, questions: list[dict]) -> dict:
 
 def evaluate_answers(services, repo_id: int, questions: list[dict], pause: float) -> dict:
     pipeline = RagPipeline(services)
-    rows = []
+    rows, failures = [], []
     for q in questions:
         started = time.perf_counter()
         try:
             result = pipeline.run(repo_id, q["question"])
         except Exception as exc:
             print(f"  q{q['id']}: failed ({type(exc).__name__}: {exc})")
+            failures.append(q["id"])
             continue
         verify_steps = [t for t in result.trace if t["step"] == "verify"]
         draft_issues = verify_steps[0].get("issues", []) if verify_steps else []
@@ -89,6 +90,8 @@ def evaluate_answers(services, repo_id: int, questions: list[dict], pause: float
             "corrections": result.corrections,
             "references": len(result.references),
             "cites_ground_truth": bool(cited & set(q["relevant"])),
+            "draft_issues": draft_issues,
+            "remaining_issues": [i["message"] for i in result.issues],
             "seconds": round(time.perf_counter() - started, 1),
         })
         print(f"  q{q['id']}: draft_issues={len(draft_issues)} final_verified={result.verified} corrections={result.corrections}")
@@ -98,6 +101,7 @@ def evaluate_answers(services, repo_id: int, questions: list[dict], pause: float
         return {"answered": 0}
     return {
         "answered": len(rows),
+        "failed_questions": failures,
         "hallucination_rate_without_verification": round(mean(r["draft_hallucinated"] for r in rows), 3),
         "hallucination_rate_with_verification": round(mean(r["final_hallucinated"] for r in rows), 3),
         "answers_corrected": sum(1 for r in rows if r["corrections"]),
@@ -124,7 +128,9 @@ def markdown_report(report: dict) -> str:
     if answers and answers.get("answered"):
         lines += [
             "", "## Hallucinated references", "",
-            f"Generation model `{report['generation_model']}`, {answers['answered']} questions.", "",
+            f"Generation model `{report['generation_model']}`, {answers['answered']} questions"
+            + (f" ({len(answers['failed_questions'])} more not answered: provider rate limit)." if answers.get("failed_questions") else "."),
+            "",
             "| | Answers citing non-existent code |", "|---|---|",
             f"| Without verification (first draft) | {answers['hallucination_rate_without_verification']:.1%} |",
             f"| With verify-and-correct loop | {answers['hallucination_rate_with_verification']:.1%} |",

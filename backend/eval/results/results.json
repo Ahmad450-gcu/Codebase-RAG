@@ -1,0 +1,293 @@
+{
+  "repository": "Codebase-RAG (this repository)",
+  "questions": 44,
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "retrieval": {
+    "semantic": {
+      "@5": {
+        "recall": 0.598,
+        "precision": 0.159,
+        "hit": 0.682,
+        "mrr": 0.481
+      },
+      "@10": {
+        "recall": 0.674,
+        "precision": 0.091,
+        "hit": 0.75,
+        "mrr": 0.492
+      },
+      "missed_questions": [
+        6,
+        7,
+        8,
+        10,
+        12,
+        17,
+        25,
+        33,
+        37,
+        38,
+        39
+      ]
+    },
+    "hybrid (no test demotion)": {
+      "@5": {
+        "recall": 0.633,
+        "precision": 0.168,
+        "hit": 0.705,
+        "mrr": 0.534
+      },
+      "@10": {
+        "recall": 0.697,
+        "precision": 0.093,
+        "hit": 0.773,
+        "mrr": 0.543
+      },
+      "missed_questions": [
+        6,
+        7,
+        8,
+        10,
+        12,
+        25,
+        33,
+        37,
+        38,
+        39
+      ]
+    },
+    "hybrid": {
+      "@5": {
+        "recall": 0.72,
+        "precision": 0.195,
+        "hit": 0.795,
+        "mrr": 0.647
+      },
+      "@10": {
+        "recall": 0.739,
+        "precision": 0.102,
+        "hit": 0.795,
+        "mrr": 0.647
+      },
+      "missed_questions": [
+        6,
+        8,
+        10,
+        12,
+        25,
+        33,
+        37,
+        38,
+        39
+      ]
+    }
+  },
+  "generation_model": "openai/gpt-oss-120b",
+  "answers": {
+    "answered": 14,
+    "failed_questions": [
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+    ],
+    "hallucination_rate_without_verification": 0.214,
+    "hallucination_rate_with_verification": 0,
+    "answers_corrected": 3,
+    "mean_corrections": 0.29,
+    "cites_ground_truth_rate": 0.857,
+    "mean_seconds": 7.7,
+    "per_question": [
+      {
+        "id": 1,
+        "draft_hallucinated": false,
+        "draft_issue_count": 0,
+        "final_hallucinated": false,
+        "final_issue_count": 0,
+        "corrections": 0,
+        "references": 3,
+        "cites_ground_truth": true,
+        "draft_issues": [],
+        "remaining_issues": [],
+        "seconds": 2.9
+      },
+      {
+        "id": 2,
+        "draft_hallucinated": true,
+        "draft_issue_count": 1,
+        "final_hallucinated": false,
+        "final_issue_count": 0,
+        "corrections": 2,
+        "references": 5,
+        "cites_ground_truth": true,
+        "draft_issues": [
+          "The file `package.json` does not exist in this repository."
+        ],
+        "remaining_issues": [],
+        "seconds": 20.7
+      },
+      {
+        "id": 3,
+        "draft_hallucinated": false,
+        "draft_issue_count": 0,
+        "final_hallucinated": false,
+        "final_issue_count": 0,
+        "corrections": 0,
+        "references": 4,
+        "cites_ground_truth": true,
+        "draft_issues": [],
+        "remaining_issues": [],
+        "seconds": 21.7
+      },
+      {
+        "id": 4,
+        "draft_hallucinated": false,
+        "draft_issue_count": 0,
+        "final_hallucinated": false,
+        "final_issue_count": 0,
+        "corrections": 0,
+        "references": 6,
+        "cites_ground_truth": true,
+        "draft_issues": [],
+        "remaining_issues": [],
+        "seconds": 2.2
+      },
+      {
+        "id": 5,
+        "draft_hallucinated": false,
+        "draft_issue_count": 0,
+        "final_hallucinated": false,
+        "final_issue_count": 0,
+        "corrections": 0,
+        "references": 4,
+        "cites_ground_truth": true,
+        "draft_issues": [],
+        "remaining_issues": [],
+        "seconds": 2.4
+      },
+      {
+        "id": 6,
+        "draft_hallucinated": true,
+        "draft_issue_count": 1,
+        "final_hallucinated": false,
+        "final_issue_count": 0,
+        "corrections": 1,
+        "references": 3,
+        "cites_ground_truth": true,
+        "draft_issues": [
+          "`source_with_exclusions` is not in `backend/app/chunking/js_ts_chunker.py`; it is defined in backend/app/chunking/common.py."
+        ],
+        "remaining_issues": [],
+        "seconds": 4.1
+      },
+      {
+        "id": 7,
+        "draft_hallucinated": false,
+        "draft_issue_count": 0,
+        "final_hallucinated": false,
+        "final_issue_count": 0,
+        "corrections": 0,
+        "references": 6,
+        "cites_ground_truth": true,
+        "draft_issues": [],
+        "remaining_issues": [],
+        "seconds": 3.0
+      },
+      {
+        "id": 8,
+        "draft_hallucinated": false,
+        "draft_issue_count": 0,
+        "final_hallucinated": false,
+        "final_issue_count": 0,
+        "corrections": 0,
+        "references": 3,
+        "cites_ground_truth": false,
+        "draft_issues": [],
+        "remaining_issues": [],
+        "seconds": 2.2
+      },
+      {
+        "id": 9,
+        "draft_hallucinated": false,
+        "draft_issue_count": 0,
+        "final_hallucinated": false,
+        "final_issue_count": 0,
+        "corrections": 0,
+        "references": 7,
+        "cites_ground_truth": true,
+        "draft_issues": [],
+        "remaining_issues": [],
+        "seconds": 3.1
+      },
+      {
+        "id": 10,
+        "draft_hallucinated": false,
+        "draft_issue_count": 0,
+        "final_hallucinated": false,
+        "final_issue_count": 0,
+        "corrections": 0,
+        "references": 4,
+        "cites_ground_truth": false,
+        "draft_issues": [],
+        "remaining_issues": [],
+        "seconds": 2.8
+      },
+      {
+        "id": 11,
+        "draft_hallucinated": true,
+        "draft_issue_count": 1,
+        "final_hallucinated": false,
+        "final_issue_count": 0,
+        "corrections": 1,
+        "references": 4,
+        "cites_ground_truth": true,
+        "draft_issues": [
+          "`source_with_exclusions` is not in `backend/app/chunking/cpp_chunker.py`; it is defined in backend/app/chunking/common.py."
+        ],
+        "remaining_issues": [],
+        "seconds": 32.0
+      },
+      {
+        "id": 12,
+        "draft_hallucinated": false,
+        "draft_issue_count": 0,
+        "final_hallucinated": false,
+        "final_issue_count": 0,
+        "corrections": 0,
+        "references": 3,
+        "cites_ground_truth": true,
+        "draft_issues": [],
+        "remaining_issues": [],
+        "seconds": 2.5
+      },
+      {
+        "id": 13,
+        "draft_hallucinated": false,
+        "draft_issue_count": 0,
+        "final_hallucinated": false,
+        "final_issue_count": 0,
+        "corrections": 0,
+        "references": 4,
+        "cites_ground_truth": true,
+        "draft_issues": [],
+        "remaining_issues": [],
+        "seconds": 2.5
+      },
+      {
+        "id": 14,
+        "draft_hallucinated": false,
+        "draft_issue_count": 0,
+        "final_hallucinated": false,
+        "final_issue_count": 0,
+        "corrections": 0,
+        "references": 5,
+        "cites_ground_truth": true,
+        "draft_issues": [],
+        "remaining_issues": [],
+        "seconds": 5.3
+      }
+    ]
+  }
+}

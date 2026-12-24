@@ -4,61 +4,74 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Codebase RAG</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-  <aside class="sidebar">
-    <header class="brand">
-      <h1>Codebase RAG</h1>
-      <p>Ask questions about a codebase. Answers are checked against the code.</p>
-    </header>
+  <aside class="side" id="side">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <span>Codebase RAG</span>
+    </div>
 
-    <section>
-      <h2>Repositories</h2>
-      <ul id="repo-list" class="repo-list"></ul>
-      <p id="repo-empty" class="muted">No repositories indexed yet.</p>
-    </section>
-
-    <section>
-      <h2>Add repository</h2>
-      <form id="add-repo" class="stack">
-        <div class="tabs" role="tablist">
-          <button type="button" class="tab active" data-source="git_url">Git URL</button>
-          <button type="button" class="tab" data-source="path" id="path-tab">Local path</button>
-        </div>
-        <input id="repo-source" placeholder="https://github.com/owner/repo" required>
-        <input id="repo-name" placeholder="Display name (optional)">
-        <button type="submit">Index</button>
-        <p id="add-error" class="error" hidden></p>
-      </form>
-    </section>
-
-    <section id="conversations-section" hidden>
-      <div class="row">
-        <h2>Conversations</h2>
-        <button type="button" id="new-chat" class="link">New chat</button>
+    <nav aria-label="Repositories">
+      <div class="side-head">
+        <h2>Repositories</h2>
+        <button type="button" class="ghost small" id="open-add">Add</button>
       </div>
-      <ul id="conversation-list" class="conversation-list"></ul>
-    </section>
+      <ul id="repo-list" class="list"></ul>
+      <p id="repo-empty" class="faint">Nothing indexed yet.</p>
+    </nav>
 
-    <section id="api-key-section" hidden>
-      <h2>API key</h2>
-      <input id="api-key" type="password" placeholder="X-API-Key">
-    </section>
+    <form id="add-repo" class="add" hidden>
+      <div class="seg" role="tablist" aria-label="Source">
+        <button type="button" class="tab active" data-source="git_url" role="tab">Git URL</button>
+        <button type="button" class="tab" data-source="path" id="path-tab" role="tab">Local path</button>
+      </div>
+      <label for="repo-source" class="sr">Repository source</label>
+      <input id="repo-source" placeholder="https://github.com/owner/repo" required autocomplete="off">
+      <label for="repo-name" class="sr">Display name</label>
+      <input id="repo-name" placeholder="Name (optional)" autocomplete="off">
+      <div class="add-actions">
+        <button type="button" class="ghost" id="cancel-add">Cancel</button>
+        <button type="submit" class="primary">Index repository</button>
+      </div>
+      <p id="add-error" class="error" hidden></p>
+    </form>
 
-    <footer id="status-line" class="muted small"></footer>
+    <nav id="conversations-section" aria-label="Conversations" hidden>
+      <div class="side-head">
+        <h2>Conversations</h2>
+        <button type="button" class="ghost small" id="new-chat">New</button>
+      </div>
+      <ul id="conversation-list" class="list convo"></ul>
+    </nav>
+
+    <div id="api-key-section" class="key" hidden>
+      <label for="api-key">API key</label>
+      <input id="api-key" type="password" placeholder="X-API-Key" autocomplete="off">
+    </div>
+
+    <p id="status-line" class="models"></p>
   </aside>
 
-  <main class="chat">
-    <div id="repo-header" class="repo-header">
-      <span class="muted">Select or add a repository to start.</span>
-    </div>
-    <div id="messages" class="messages"></div>
+  <main class="main">
+    <header id="repo-header" class="bar">
+      <button type="button" class="ghost menu" id="toggle-side" aria-controls="side" aria-expanded="false">Menu</button>
+      <span class="faint">Select or add a repository.</span>
+    </header>
+    <div id="messages" class="thread"></div>
     <form id="ask" class="composer">
-      <textarea id="question" rows="2" placeholder="How does incremental re-indexing decide what to re-embed?" disabled></textarea>
-      <div class="composer-actions">
-        <label class="toggle"><input type="checkbox" id="show-trace"> Show verification trace</label>
-        <button type="submit" id="ask-button" disabled>Ask</button>
+      <div class="box">
+        <label for="question" class="sr">Question</label>
+        <textarea id="question" rows="1" placeholder="Ask about this codebase" disabled></textarea>
+        <button type="submit" id="ask-button" class="primary" disabled>Ask</button>
+      </div>
+      <div class="hint">
+        <label class="check"><input type="checkbox" id="show-trace"> Open the verification trace</label>
+        <span class="faint">Enter to send, Shift+Enter for a new line</span>
       </div>
     </form>
   </main>

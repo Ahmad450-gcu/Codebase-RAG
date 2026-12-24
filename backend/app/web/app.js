@@ -5,6 +5,7 @@ const state = {
   source: "git_url",
   health: null,
   pollTimer: null,
+  asking: false,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -82,8 +83,14 @@ async function api(path, options = {}) {
   return body;
 }
 
-function statusBadge(status) {
-  return `<span class="badge ${escapeHtml(status)}">${escapeHtml(status)}</span>`;
+const EXAMPLES = [
+  "Where is the entry point, and what happens on startup?",
+  "Which functions call the database layer?",
+  "How are errors handled and reported?",
+];
+
+function dot(status) {
+  return `<span class="dot ${escapeHtml(status)}" title="${escapeHtml(status)}"></span>`;
 }
 
 function renderRepos() {
@@ -93,10 +100,10 @@ function renderRepos() {
   for (const repo of state.repos) {
     const li = document.createElement("li");
     li.className = repo.id === state.repoId ? "active" : "";
-    const detail = repo.status === "ready" ? `${repo.chunk_count} chunks` : repo.status_detail || "";
-    li.innerHTML = `<div class="name">${escapeHtml(repo.name)}${statusBadge(repo.status)}</div>
-      <div class="meta" title="${escapeHtml(repo.status_detail || "")}">${escapeHtml(detail)}</div>`;
-    li.onclick = () => selectRepo(repo.id);
+    const detail = repo.status === "ready" ? `${repo.chunk_count.toLocaleString()} chunks` : repo.status_detail || repo.status;
+    li.innerHTML = `<div class="repo-name">${dot(repo.status)}<span>${escapeHtml(repo.name)}</span></div>
+      <div class="repo-meta" title="${escapeHtml(repo.status_detail || "")}">${escapeHtml(detail)}</div>`;
+    li.onclick = () => { selectRepo(repo.id); closeSide(); };
     list.appendChild(li);
   }
 }
@@ -108,20 +115,56 @@ function currentRepo() {
 function renderHeader() {
   const repo = currentRepo();
   const header = $("repo-header");
+  const menu = '<button type="button" class="ghost menu" id="toggle-side" aria-controls="side" aria-expanded="false">Menu</button>';
   if (!repo) {
-    header.innerHTML = '<span class="muted">Select or add a repository to start.</span>';
+    header.innerHTML = `${menu}<span class="faint">Select or add a repository.</span>`;
+  } else {
+    const where = (repo.source_url || repo.root_path) + (repo.last_indexed_at ? ` · indexed ${repo.last_indexed_at} UTC` : "");
+    const busy = ["queued", "cloning", "indexing"].includes(repo.status);
+    header.innerHTML = `${menu}<div class="grow"><div class="title">${dot(repo.status)}${escapeHtml(repo.name)}</div>
+      <div class="where" title="${escapeHtml(where)}">${escapeHtml(busy ? repo.status_detail || repo.status : where)}</div></div>
+      <button type="button" class="ghost" id="reindex" ${busy ? "disabled" : ""}>${busy ? "Indexing…" : "Re-index"}</button>`;
+    $("reindex").onclick = reindex;
+  }
+  $("toggle-side").onclick = toggleSide;
+  const ready = Boolean(repo && repo.last_indexed_at);
+  const llm = Boolean(state.health && state.health.llm.configured);
+  $("question").disabled = !ready;
+  $("ask-button").disabled = !ready || !llm || state.asking;
+  $("question").placeholder = !repo ? "Select a repository first"
+    : !ready ? "Waiting for indexing to finish"
+    : !llm ? "No LLM configured on the server (set GROQ_API_KEY)"
+    : `Ask about ${repo.name}`;
+  if (!$("messages").children.length || $("messages").querySelector(".empty")) renderEmpty();
+}
+
+function parseCounts(detail) {
+  const counts = {};
+  for (const [, n, label] of String(detail || "").matchAll(/(\d[\d,]*) (files|chunks|graph edges)/g)) counts[label] = n;
+  return counts;
+}
+
+function renderEmpty() {
+  const repo = currentRepo();
+  const box = $("messages");
+  if (!repo) {
+    box.innerHTML = `<section class="empty"><h1>Ask a codebase how it works.</h1>
+      <p>Index a repository from a git URL or a local folder. Every function, class and file an answer mentions is checked against the code before you see it.</p></section>`;
     return;
   }
-  const actions = `<button type="button" class="link" id="reindex">Re-index</button>`;
-  header.innerHTML = `<div class="row"><div><strong>${escapeHtml(repo.name)}</strong>${statusBadge(repo.status)}
-    <div class="muted small">${escapeHtml(repo.source_url || repo.root_path)}${repo.last_indexed_at ? " · indexed " + escapeHtml(repo.last_indexed_at) + " UTC" : ""}</div></div>${actions}</div>`;
-  $("reindex").onclick = reindex;
+  const counts = parseCounts(repo.status_detail);
+  const facts = [
+    [counts.files, "files"],
+    [counts.chunks || (repo.chunk_count ? repo.chunk_count.toLocaleString() : null), "chunks"],
+    [counts["graph edges"], "graph edges"],
+  ].filter(([n]) => n).map(([n, label]) => `<div><strong>${escapeHtml(n)}</strong><span>${label}</span></div>`).join("");
   const ready = Boolean(repo.last_indexed_at);
-  $("question").disabled = !ready;
-  $("ask-button").disabled = !ready || !(state.health && state.health.llm.configured);
-  if (ready && state.health && !state.health.llm.configured) {
-    $("question").placeholder = "No LLM configured on the server (set GROQ_API_KEY). Search still works via the API.";
-  }
+  const examples = ready ? `<div class="examples"><h2>Try asking</h2>${EXAMPLES.map((q) =>
+    `<button type="button" class="example">${escapeHtml(q)}</button>`).join("")}</div>` : "";
+  box.innerHTML = `<section class="empty"><h1>${escapeHtml(repo.name)}</h1>
+    <p>${ready ? "Answers cite the code they rely on, and each citation is checked against the index." : escapeHtml(repo.status_detail || "Indexing has not finished yet.")}</p>
+    ${facts ? `<div class="facts">${facts}</div>` : ""}${examples}</section>`;
+  box.querySelectorAll(".example").forEach((b) => (b.onclick = () => { $("question").value = b.textContent; resizeComposer(); $("question").focus(); }));
 }
 
 async function loadRepos() {
@@ -147,15 +190,15 @@ async function loadConversations() {
   const section = $("conversations-section");
   if (!state.repoId) { section.hidden = true; return; }
   const conversations = await api(`/api/repos/${state.repoId}/conversations`).catch(() => []);
-  section.hidden = false;
+  section.hidden = conversations.length === 0;
   const list = $("conversation-list");
   list.innerHTML = "";
   for (const c of conversations) {
     const li = document.createElement("li");
     li.textContent = c.title || "Untitled";
-    li.title = c.created_at;
+    li.title = c.title || "";
     li.className = c.id === state.conversationId ? "active" : "";
-    li.onclick = () => openConversation(c.id);
+    li.onclick = () => { openConversation(c.id); closeSide(); };
     list.appendChild(li);
   }
 }
@@ -164,107 +207,143 @@ async function openConversation(id) {
   state.conversationId = id;
   const messages = await api(`/api/conversations/${id}/messages`);
   $("messages").innerHTML = "";
+  let turn = null;
   for (const m of messages) {
-    if (m.role === "user") addUserMessage(m.content);
-    else addAssistantMessage({ answer: m.content, ...(m.metadata || {}), sources: [], trace: [] });
+    if (m.role === "user") turn = addTurn(m.content);
+    else if (turn) fillTurn(turn, { answer: m.content, ...(m.metadata || {}) });
   }
+  if (turn) turn.scrollIntoView({ block: "start" });
   await loadConversations();
 }
 
-function addUserMessage(text) {
-  const div = document.createElement("div");
-  div.className = "message user";
-  div.innerHTML = `<div class="bubble">${escapeHtml(text)}</div>`;
-  $("messages").appendChild(div);
-  div.scrollIntoView({ block: "end" });
+function addTurn(question) {
+  $("messages").querySelector(".empty")?.remove();
+  const turn = document.createElement("article");
+  turn.className = "turn";
+  turn.innerHTML = `<h2 class="question">${escapeHtml(question)}</h2>
+    <div class="body"><div class="pending">${dot("indexing")}Retrieving, answering and checking references…</div></div>`;
+  $("messages").appendChild(turn);
+  turn.scrollIntoView({ block: "start", behavior: "smooth" });
+  return turn;
 }
 
-function verdictHtml(result) {
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+function statusHtml(result) {
   if (result.verified === undefined) return "";
-  const corrections = result.corrections ? ` after ${result.corrections} correction${result.corrections > 1 ? "s" : ""}` : "";
+  const rounds = result.corrections ? ` after ${plural(result.corrections, "correction")}` : "";
+  const total = (result.references || []).length;
   return result.verified
-    ? `<div class="verdict"><span class="badge ok">verified</span> every reference checked against the code${corrections}</div>`
-    : `<div class="verdict"><span class="badge bad">unverified</span> some references could not be confirmed${corrections}</div>`;
+    ? `<p class="status ok"><strong>✓ Verified</strong> ${total === 1 ? "the one reference was found in the code" : total ? `all ${total} references found in the code` : "no code references to check"}${rounds}</p>`
+    : `<p class="status bad"><strong>✗ Not fully verified</strong> some references could not be confirmed${rounds}</p>`;
 }
 
 function referencesHtml(references) {
   if (!references || !references.length) return "";
-  const rows = references.map((r) => {
-    const lines = r.start_line ? `:${r.start_line}${r.end_line && r.end_line !== r.start_line ? "-" + r.end_line : ""}` : "";
-    return `<div class="reference"><span class="mark ${r.verified ? "ok" : "bad"}">${r.verified ? "✓" : "✗"}</span>${escapeHtml(r.name)} <span class="muted">${escapeHtml(r.file_path || "")}${lines}</span></div>`;
+  const items = references.map((r) => {
+    const lines = r.start_line ? `:${r.start_line}${r.end_line && r.end_line !== r.start_line ? "–" + r.end_line : ""}` : "";
+    const file = r.file_path ? `${r.file_path}${lines}` : "no file given";
+    return `<li><span class="mark ${r.verified ? "ok" : "bad"}" aria-label="${r.verified ? "verified" : "not found"}">${r.verified ? "✓" : "✗"}</span>
+      <span class="ref-name">${escapeHtml(r.name)}</span><span class="ref-file">${escapeHtml(file)}</span></li>`;
   });
-  return `<details class="panel" open><summary>References (${references.length})</summary><div class="panel-body">${rows.join("")}</div></details>`;
+  return `<section><h3>References</h3><ul class="refs">${items.join("")}</ul></section>`;
 }
 
 function sourcesHtml(sources) {
   if (!sources || !sources.length) return "";
   const items = sources.map((s) => {
     const name = s.parent_class ? `${s.parent_class}.${s.name}` : s.name;
-    const by = s.retrieved_by.map((b) => `<span class="badge">${escapeHtml(b)}</span>`).join("");
-    const why = s.reasons && s.reasons.length ? `<div class="why">${escapeHtml(s.reasons.join(" · "))}</div>` : "";
-    return `<details class="source"><summary><code>${escapeHtml(name)}</code> <span class="muted">${escapeHtml(s.file_path)}:${s.start_line}-${s.end_line}</span> ${by}</summary>${why}<pre><code>${escapeHtml(s.source)}</code></pre></details>`;
+    const why = [s.retrieved_by.join(" + "), ...(s.reasons || [])].filter(Boolean).join(" · ");
+    return `<details class="chunk"><summary><span class="chunk-name">${escapeHtml(name)}</span>
+      <span class="chunk-meta">${escapeHtml(s.file_path)}:${s.start_line}–${s.end_line}</span>
+      <span class="chunk-meta">${escapeHtml(why)}</span></summary><pre><code>${escapeHtml(s.source)}</code></pre></details>`;
   });
-  return `<details class="panel"><summary>Retrieved context (${sources.length} chunks)</summary><div class="panel-body">${items.join("")}</div></details>`;
+  return `<details class="more"><summary>Retrieved context · ${sources.length}</summary><div class="more-body">${items.join("")}</div></details>`;
 }
+
+const STEP_LABELS = { plan_queries: "Plan searches", retrieve: "Retrieve", generate: "Draft answer", verify: "Verify", correct: "Correct" };
 
 function traceHtml(trace) {
   if (!trace || !trace.length) return "";
+  const longest = Math.max(...trace.map((t) => t.ms || 0), 1);
   const steps = trace.map((t) => {
     let cls = "";
     let detail = [];
-    if (t.step === "plan_queries") detail = (t.queries || []).map((q) => `query: ${q}`);
-    if (t.step === "retrieve") detail = [`${(t.chunks || []).length} chunks: ` + (t.chunks || []).slice(0, 6).map((c) => c.name).join(", ")];
-    if (t.step === "generate") detail = [`references: ${(t.references || []).join(", ") || "none"}`];
+    if (t.step === "plan_queries") detail = t.queries || [];
+    if (t.step === "retrieve") detail = [plural((t.chunks || []).length, "chunk")];
+    if (t.step === "generate") detail = [`${plural((t.references || []).length, "reference")} cited`];
     if (t.step === "verify") {
-      cls = t.verified ? "verify-ok" : "verify-fail";
-      detail = t.skipped ? ["skipped"] : t.verified ? ["all references exist in the codebase"] : t.issues;
+      cls = t.skipped ? "" : t.verified ? "pass" : "fail";
+      detail = t.skipped ? ["skipped"] : t.verified ? ["every reference exists"] : t.issues || [];
     }
     if (t.step === "correct") {
-      cls = "correct";
-      detail = [`attempt ${t.attempt}`, ...(t.requery || []).map((q) => `re-searching for ${q}`)];
+      cls = "redo";
+      detail = (t.requery || []).map((q) => `search again for ${q}`);
     }
-    return `<div class="trace-step ${cls}"><span class="step">${escapeHtml(t.step)}</span> <span class="muted">${t.ms} ms</span><ul>${detail.map((d) => `<li>${escapeHtml(d)}</li>`).join("")}</ul></div>`;
+    const width = Math.max(1, Math.round(((t.ms || 0) / longest) * 100));
+    return `<li class="${cls}"><span class="step-name">${escapeHtml(STEP_LABELS[t.step] || t.step)}</span>
+      <span class="step-ms">${(t.ms || 0).toLocaleString()} ms</span>
+      <span class="step-bar"><span style="width:${width}%"></span></span>
+      ${detail.length ? `<ul class="step-detail">${detail.map((d) => `<li>${escapeHtml(d)}</li>`).join("")}</ul>` : ""}</li>`;
   });
-  return `<details class="panel trace-panel" ${$("show-trace").checked ? "open" : ""}><summary>Verification trace</summary><div class="panel-body">${steps.join("")}</div></details>`;
+  const total = trace.reduce((sum, t) => sum + (t.ms || 0), 0);
+  return `<details class="more trace" ${$("show-trace").checked ? "open" : ""}><summary>Verification trace · ${(total / 1000).toFixed(1)} s</summary>
+    <ol class="steps">${steps.join("")}</ol></details>`;
 }
 
-function addAssistantMessage(result) {
-  const div = document.createElement("div");
-  div.className = "message assistant";
-  div.innerHTML = `<div class="bubble">${verdictHtml(result)}${renderMarkdown(result.answer)}</div>
-    ${referencesHtml(result.references)}${sourcesHtml(result.sources)}${traceHtml(result.trace)}`;
-  $("messages").appendChild(div);
-  div.scrollIntoView({ block: "start" });
-  return div;
+function fillTurn(turn, result) {
+  const rail = referencesHtml(result.references) + sourcesHtml(result.sources) + traceHtml(result.trace);
+  turn.querySelector(".body").innerHTML = `${statusHtml(result)}
+    <div class="cols${rail ? "" : " single"}"><div class="prose">${renderMarkdown(result.answer)}</div>
+    ${rail ? `<aside class="evidence">${rail}</aside>` : ""}</div>`;
 }
 
 async function ask(event) {
   event.preventDefault();
   const question = $("question").value.trim();
-  if (!question || !state.repoId) return;
+  if (!question || !state.repoId || state.asking) return;
   $("question").value = "";
-  addUserMessage(question);
-  const pending = document.createElement("div");
-  pending.className = "message assistant thinking";
-  pending.textContent = "Retrieving, answering and verifying…";
-  $("messages").appendChild(pending);
-  $("ask-button").disabled = true;
+  resizeComposer();
+  const turn = addTurn(question);
+  state.asking = true;
+  renderHeader();
   try {
     const result = await api(`/api/repos/${state.repoId}/query`, {
       method: "POST",
       body: JSON.stringify({ question, conversation_id: state.conversationId }),
     });
-    pending.remove();
     state.conversationId = result.conversation_id;
-    addAssistantMessage(result);
+    fillTurn(turn, result);
     await loadConversations();
   } catch (error) {
-    pending.className = "message assistant error";
-    pending.textContent = error.message;
+    turn.querySelector(".body").innerHTML = `<p class="failed-turn">${escapeHtml(error.message)}</p>`;
+    if (!$("question").value) { $("question").value = question; resizeComposer(); }
   } finally {
+    state.asking = false;
     renderHeader();
     $("question").focus();
   }
+}
+
+function resizeComposer() {
+  const q = $("question");
+  q.style.height = "auto";
+  q.style.height = `${Math.min(q.scrollHeight + 2, 220)}px`;
+}
+
+function toggleSide() {
+  const open = $("side").classList.toggle("open");
+  $("toggle-side").setAttribute("aria-expanded", String(open));
+}
+
+function closeSide() {
+  $("side").classList.remove("open");
+}
+
+function showAddForm(show) {
+  $("add-repo").hidden = !show;
+  $("open-add").hidden = show;
+  if (show) $("repo-source").focus();
 }
 
 async function addRepository(event) {
@@ -278,6 +357,7 @@ async function addRepository(event) {
     const repo = await api("/api/repos", { method: "POST", body: JSON.stringify(body) });
     $("repo-source").value = "";
     $("repo-name").value = "";
+    showAddForm(false);
     await loadRepos();
     await selectRepo(repo.id);
   } catch (e) {
@@ -302,11 +382,20 @@ async function init() {
   document.querySelectorAll(".tab").forEach((t) => (t.onclick = () => setSource(t.dataset.source)));
   $("add-repo").onsubmit = addRepository;
   $("ask").onsubmit = ask;
-  $("new-chat").onclick = () => { state.conversationId = null; $("messages").innerHTML = ""; loadConversations(); };
+  $("new-chat").onclick = () => { state.conversationId = null; $("messages").innerHTML = ""; renderEmpty(); loadConversations(); closeSide(); };
+  $("open-add").onclick = () => showAddForm(true);
+  $("cancel-add").onclick = () => showAddForm(false);
+  $("question").addEventListener("input", resizeComposer);
+  document.querySelector(".main").addEventListener("click", (e) => { if (!e.target.closest("#toggle-side")) closeSide(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSide(); });
   $("question").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("ask").requestSubmit(); }
   });
-  $("show-trace").onchange = () => document.querySelectorAll(".trace-panel").forEach((p) => (p.open = $("show-trace").checked));
+  $("show-trace").checked = localStorage.getItem("showTrace") === "1";
+  $("show-trace").onchange = () => {
+    localStorage.setItem("showTrace", $("show-trace").checked ? "1" : "0");
+    document.querySelectorAll(".trace").forEach((p) => (p.open = $("show-trace").checked));
+  };
   $("api-key").value = localStorage.getItem("apiKey") || "";
   $("api-key").onchange = () => { localStorage.setItem("apiKey", $("api-key").value); loadRepos().catch(showStatus); };
 
@@ -314,13 +403,14 @@ async function init() {
   $("api-key-section").hidden = !state.health.auth_required;
   $("path-tab").hidden = !state.health.allow_local_paths;
   const llm = state.health.llm.configured ? `${state.health.llm.generation_model} + ${state.health.llm.grader_model}` : "no LLM configured";
-  $("status-line").textContent = `Embeddings: ${state.health.embedding_model} · LLM: ${llm}`;
+  $("status-line").textContent = `${state.health.embedding_model} · ${llm}`;
 
   try {
     await loadRepos();
     const saved = Number(localStorage.getItem("repoId"));
     if (state.repos.some((r) => r.id === saved)) await selectRepo(saved);
     else if (state.repos.length) await selectRepo(state.repos[0].id);
+    else showAddForm(true);
   } catch (e) {
     showStatus(e);
   }

@@ -17,7 +17,7 @@ def classify_call(call_node, source_bytes):
         return None
 
     if func_node.type == "identifier":
-        return "plain", text(func_node, source_bytes)
+        return "plain", text(func_node, source_bytes), None
 
     if func_node.type == "member_expression":
         obj_node = func_node.child_by_field_name("object")
@@ -27,9 +27,10 @@ def classify_call(call_node, source_bytes):
         method_name = text(prop_node, source_bytes)
 
         if obj_node is not None and obj_node.type == "this":
-            return "instance_method", method_name
+            return "instance_method", method_name, None
 
-        return "attribute", method_name
+        object_name = text(obj_node, source_bytes) if obj_node is not None and obj_node.type == "identifier" else None
+        return "attribute", method_name, object_name
     return None
 
 def extract_intra_file_calls(file_path: str, chunks: list[Chunk], language: str) -> list[CallEdge]:
@@ -53,7 +54,7 @@ def extract_intra_file_calls(file_path: str, chunks: list[Chunk], language: str)
             classification = classify_call(call_node, source_bytes)
             if classification is None:
                 continue
-            call_type, callee_name = classification
+            call_type, callee_name, object_name = classification
 
             resolved, target_name, target_parent_class = False, None, None
 
@@ -71,5 +72,6 @@ def extract_intra_file_calls(file_path: str, chunks: list[Chunk], language: str)
                 resolved=resolved,
                 target_name=target_name,
                 target_parent_class=target_parent_class,
+                object_name=object_name,
             ))
     return edges

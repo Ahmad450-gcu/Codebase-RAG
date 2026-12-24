@@ -32,19 +32,23 @@ class GroqProvider:
                 model=name, api_key=api_key, temperature=temperature, timeout=timeout, max_retries=4, **options,
             )
 
+    # sampled output occasionally fails to parse; a retry is cheaper than failing the request
+    _ATTEMPTS = ("json_schema", "json_schema", "function_calling")
+
     def structured(self, messages: list[dict], schema: type[T], role: str = "generation") -> T:
         model = self._models[role]
-        try:
-            result = model.with_structured_output(schema, method="json_schema").invoke(messages)
-        except Exception as exc:
-            if is_rate_limit(exc):
-                raise
-            # not every model supports constrained JSON schemas; tool calling is the fallback
-            logger.warning("json_schema structured output failed (%s), retrying with tool calling", type(exc).__name__)
-            result = model.with_structured_output(schema, method="function_calling").invoke(messages)
-        if result is None:
-            raise LLMUnavailableError("model returned no structured output")
-        return result
+        last_error: Exception | None = None
+        for method in self._ATTEMPTS:
+            try:
+                result = model.with_structured_output(schema, method=method).invoke(messages)
+                if result is not None:
+                    return result
+            except Exception as exc:
+                if is_rate_limit(exc):
+                    raise
+                last_error = exc
+                logger.warning("structured output with %s failed: %s", method, type(exc).__name__)
+        raise LLMUnavailableError(f"model returned no valid structured output ({type(last_error).__name__})")
 
 def create_provider(settings) -> LLMProvider | None:
     if settings.llm_provider == "groq":

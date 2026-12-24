@@ -1,1 +1,68 @@
-<!doctype html><title>Codebase RAG</title>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Codebase RAG</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <header class="brand">
+      <h1>Codebase RAG</h1>
+      <p>Ask questions about a codebase. Answers are checked against the code.</p>
+    </header>
+
+    <section>
+      <h2>Repositories</h2>
+      <ul id="repo-list" class="repo-list"></ul>
+      <p id="repo-empty" class="muted">No repositories indexed yet.</p>
+    </section>
+
+    <section>
+      <h2>Add repository</h2>
+      <form id="add-repo" class="stack">
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab active" data-source="git_url">Git URL</button>
+          <button type="button" class="tab" data-source="path" id="path-tab">Local path</button>
+        </div>
+        <input id="repo-source" placeholder="https://github.com/owner/repo" required>
+        <input id="repo-name" placeholder="Display name (optional)">
+        <button type="submit">Index</button>
+        <p id="add-error" class="error" hidden></p>
+      </form>
+    </section>
+
+    <section id="conversations-section" hidden>
+      <div class="row">
+        <h2>Conversations</h2>
+        <button type="button" id="new-chat" class="link">New chat</button>
+      </div>
+      <ul id="conversation-list" class="conversation-list"></ul>
+    </section>
+
+    <section id="api-key-section" hidden>
+      <h2>API key</h2>
+      <input id="api-key" type="password" placeholder="X-API-Key">
+    </section>
+
+    <footer id="status-line" class="muted small"></footer>
+  </aside>
+
+  <main class="chat">
+    <div id="repo-header" class="repo-header">
+      <span class="muted">Select or add a repository to start.</span>
+    </div>
+    <div id="messages" class="messages"></div>
+    <form id="ask" class="composer">
+      <textarea id="question" rows="2" placeholder="How does incremental re-indexing decide what to re-embed?" disabled></textarea>
+      <div class="composer-actions">
+        <label class="toggle"><input type="checkbox" id="show-trace"> Show verification trace</label>
+        <button type="submit" id="ask-button" disabled>Ask</button>
+      </div>
+    </form>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

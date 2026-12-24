@@ -56,15 +56,15 @@ jobs:
           pip install -r requirements.txt
       - name: Retrieval regression check
         if: env.GROQ_API_KEY == ''
-        run: python eval/run_eval.py --min-recall 0.6
+        run: python eval/run_eval.py --min-recall 0.65
       # the free LLM tier allows ~100 requests a day, so this runs on main only
       - name: Retrieval and hallucination regression check
         if: env.GROQ_API_KEY != ''
         run: |
           if [ "${{ github.ref }}" = "refs/heads/main" ]; then
-            python eval/run_eval.py --min-recall 0.6 --llm --limit 10 --pause 20 --max-hallucination-rate 0.2
+            python eval/run_eval.py --min-recall 0.65 --llm --limit 10 --pause 20 --max-hallucination-rate 0.1
           else
-            python eval/run_eval.py --min-recall 0.6
+            python eval/run_eval.py --min-recall 0.65
           fi
       - uses: actions/upload-artifact@v5
         if: always()

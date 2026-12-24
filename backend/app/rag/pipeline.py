@@ -45,18 +45,21 @@ class RagResult:
 def traced(step: str):
     def decorator(fn):
         def wrapper(self, state: RagState) -> dict:
+            self.emit({"type": "start", "step": step})
             started = time.perf_counter()
             update = fn(self, state)
             event = {"step": step, "ms": round((time.perf_counter() - started) * 1000), **update.pop("_event", {})}
             update["trace"] = [*state.get("trace", []), event]
+            self.emit({"type": "done", **event})
             return update
         return wrapper
     return decorator
 
 class RagPipeline:
     def __init__(self, services, max_corrections: int | None = None, retrieval_mode: str = "hybrid",
-                 verify: bool = True, rewrite_queries: bool = True):
+                 verify: bool = True, rewrite_queries: bool = True, on_event=None):
         self.services = services
+        self.on_event = on_event
         self.llm = services.llm
         self.retriever = services.retriever
         self.verifier = AnswerVerifier(services.store)
@@ -65,6 +68,10 @@ class RagPipeline:
         self.verify_answers = verify
         self.rewrite_queries = rewrite_queries
         self.graph = self._build_graph()
+
+    def emit(self, event: dict) -> None:
+        if self.on_event is not None:
+            self.on_event(event)
 
     def _build_graph(self):
         graph = StateGraph(RagState)

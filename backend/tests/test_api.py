@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 from qdrant_client import QdrantClient
@@ -128,3 +130,57 @@ def test_failed_query_leaves_no_empty_conversation(tmp_path, sample_repo):
         repo = ingest(c, sample_repo)
         assert c.post(f"/api/repos/{repo['id']}/query", json={"question": "How does login work?"}).status_code == 503
         assert c.get(f"/api/repos/{repo['id']}/conversations").json() == []
+
+
+def parse_events(text):
+    events = []
+    for block in text.strip().split("\n\n"):
+        lines = dict(line.split(": ", 1) for line in block.splitlines())
+        events.append((lines["event"], json.loads(lines["data"])))
+    return events
+
+
+def test_streamed_query_reports_each_step_then_the_answer(client, sample_repo):
+    repo = ingest(client, sample_repo)
+    response = client.post(f"/api/repos/{repo['id']}/query/stream", json={"question": "How does login work?"})
+    assert response.headers["content-type"].startswith("text/event-stream")
+    events = parse_events(response.text)
+    steps = [(p["type"], p["step"]) for kind, p in events if kind == "step"]
+    assert steps[:2] == [("start", "plan_queries"), ("done", "plan_queries")]
+    assert ("done", "verify") in steps
+    kind, result = events[-1]
+    assert kind == "result" and result["verified"] is True and result["conversation_id"]
+
+
+def test_streamed_query_reports_provider_failure(tmp_path, sample_repo):
+    with make_client(tmp_path, llm=FailingLLM()) as c:
+        repo = ingest(c, sample_repo)
+        kind, payload = parse_events(c.post(f"/api/repos/{repo['id']}/query/stream", json={"question": "hi"}).text)[-1]
+        assert kind == "error" and payload["status"] == 503
+
+
+def test_symbol_lookup_returns_location_and_graph_context(client, sample_repo):
+    repo = ingest(client, sample_repo)
+    body = client.get(f"/api/repos/{repo['id']}/symbol", params={"name": "create_token"}).json()
+    assert body["file_path"] == "app/tokens.py"
+    assert [n["name"] for n in body["called_by"]] == ["login"]
+    assert [n["name"] for n in body["calls"]] == ["sign"]
+    assert client.get(f"/api/repos/{repo['id']}/symbol", params={"name": "Nope.missing"}).status_code == 404
+
+
+def test_source_serves_indexed_files_only(client, sample_repo):
+    repo = ingest(client, sample_repo)
+    body = client.get(f"/api/repos/{repo['id']}/source", params={"file_path": "app/tokens.py", "start_line": 1, "end_line": 2}).json()
+    assert body["first_line"] == 1 and body["lines"][0].startswith(("def ", "import ", "from ", "SECRET"))
+    for path in ("../outside.py", "app/../../etc/passwd", "not/indexed.py"):
+        assert client.get(f"/api/repos/{repo['id']}/source", params={"file_path": path}).status_code == 404
+
+
+def test_provider_errors_say_when_to_retry():
+    from app.api.routes import provider_error_message
+
+    daily = "Error code: 429 - Rate limit reached on tokens per day (TPD): Limit 200000. Please try again in 20m5.28s."
+    assert provider_error_message(daily) == "The model provider's daily limit has been reached; try again in 20 min"
+    minute = "Error code: 429 - Rate limit reached on tokens per minute (TPM). Please try again in 7.5s."
+    assert provider_error_message(minute) == "The model provider is rate limiting requests; try again in 8 s"
+    assert provider_error_message("Connection refused").endswith("try again shortly")

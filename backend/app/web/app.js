@@ -14,13 +14,16 @@ function escapeHtml(text) {
 }
 
 function inline(text) {
-  // odd-indexed parts are inside backticks and must not get emphasis applied
-  return String(text ?? "").split("`").map((part, i) => {
-    if (i % 2 === 1) return `<code>${escapeHtml(part)}</code>`;
-    return escapeHtml(part)
-      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-      .replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\w)/g, "$1<em>$2</em>");
-  }).join("");
+  // code spans are swapped for placeholders so emphasis never applies inside them
+  const spans = [];
+  const protectedText = String(text ?? "").replace(/`([^`]+)`/g, (_, code) => {
+    spans.push(`<code>${escapeHtml(code)}</code>`);
+    return `\u0000${spans.length - 1}\u0000`;
+  });
+  return escapeHtml(protectedText)
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\w)/g, "$1<em>$2</em>")
+    .replace(/\u0000(\d+)\u0000/g, (_, i) => spans[Number(i)]);
 }
 
 // Small markdown renderer: fenced code, headings, lists and paragraphs are all the answers use.
@@ -46,12 +49,13 @@ function renderMarkdown(markdown) {
     }
     if (/^\s*([-*]|\d+\.)\s+/.test(line)) {
       const ordered = /^\s*\d+\.\s+/.test(line);
+      const start = ordered ? parseInt(line.trim(), 10) : 1;
       const items = [];
       while (i < lines.length && /^\s*([-*]|\d+\.)\s+/.test(lines[i])) {
         items.push(`<li>${inline(lines[i].replace(/^\s*([-*]|\d+\.)\s+/, ""))}</li>`);
         i += 1;
       }
-      out.push(ordered ? `<ol>${items.join("")}</ol>` : `<ul>${items.join("")}</ul>`);
+      out.push(ordered ? `<ol start="${start}">${items.join("")}</ol>` : `<ul>${items.join("")}</ul>`);
       continue;
     }
     if (!line.trim()) { i += 1; continue; }

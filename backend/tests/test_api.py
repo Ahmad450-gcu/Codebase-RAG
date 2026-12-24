@@ -112,3 +112,19 @@ def test_rate_limit(tmp_path, sample_repo):
 def test_local_paths_can_be_disabled(tmp_path, sample_repo):
     with make_client(tmp_path, allow_local_paths=False) as c:
         assert c.post("/api/repos", json={"path": str(sample_repo)}).status_code == 403
+
+
+class RateLimitError(Exception):
+    pass
+
+
+class FailingLLM:
+    def structured(self, messages, schema, role="generation"):
+        raise RateLimitError("429")
+
+
+def test_failed_query_leaves_no_empty_conversation(tmp_path, sample_repo):
+    with make_client(tmp_path, llm=FailingLLM()) as c:
+        repo = ingest(c, sample_repo)
+        assert c.post(f"/api/repos/{repo['id']}/query", json={"question": "How does login work?"}).status_code == 503
+        assert c.get(f"/api/repos/{repo['id']}/conversations").json() == []

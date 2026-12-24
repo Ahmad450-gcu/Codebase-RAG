@@ -139,9 +139,7 @@ def query(repo_id: int, body: QueryRequest, request: Request):
         conversation = services.store.get_conversation(conversation_id)
         if conversation is None or conversation[1] != repo_id:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Conversation not found")
-    else:
-        conversation_id = services.store.create_conversation(repo_id, body.question[:80])
-    history = services.store.get_messages(conversation_id)
+    history = services.store.get_messages(conversation_id) if conversation_id else []
 
     try:
         result = RagPipeline(services).run(repo_id, body.question, history)
@@ -153,6 +151,8 @@ def query(repo_id: int, body: QueryRequest, request: Request):
             raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The LLM provider is unavailable or rate limited; try again shortly") from exc
         raise
 
+    if not conversation_id:
+        conversation_id = services.store.create_conversation(repo_id, body.question[:80])
     services.store.add_message(conversation_id, "user", body.question)
     services.store.add_message(conversation_id, "assistant", result.answer, {
         "references": result.references, "verified": result.verified, "corrections": result.corrections,

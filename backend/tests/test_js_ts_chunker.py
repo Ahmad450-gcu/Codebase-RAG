@@ -64,3 +64,65 @@ def test_multi_declarator_const_left_as_module_level():
     chunks = chunk_js_ts_file("m.ts", code, "typescript")
     assert len([c for c in chunks if c.chunk_type == "function"]) == 0
     assert any(c.chunk_type == "module_level" for c in chunks)
+
+def test_export_default_function_is_marked_default_export():
+    code = "export default function foo() {}\n"
+    func = next(c for c in chunk_js_ts_file("m.js", code, "javascript") if c.chunk_type == "function")
+    assert func.metadata["is_default_export"] is True
+    assert func.metadata["is_exported"] is True
+    assert func.source.startswith("export default")
+
+
+def test_export_named_function_is_exported_not_default():
+    code = "export function foo() {}\n"
+    func = next(c for c in chunk_js_ts_file("m.js", code, "javascript") if c.chunk_type == "function")
+    assert func.metadata["is_exported"] is True
+    assert func.metadata["is_default_export"] is False
+
+
+def test_export_named_const_arrow_function():
+    code = "export const foo = () => {};\n"
+    func = next(c for c in chunk_js_ts_file("m.js", code, "javascript") if c.chunk_type == "function")
+    assert func.name == "foo"
+    assert func.metadata["is_exported"] is True
+
+
+def test_export_named_class_is_marked_exported_but_not_its_methods():
+    code = "export class Foo {\n  bar() {}\n}\n"
+    chunks = chunk_js_ts_file("m.js", code, "javascript")
+    cls = next(c for c in chunks if c.chunk_type == "class")
+    method = next(c for c in chunks if c.chunk_type == "method")
+    assert cls.metadata["is_exported"] is True
+    assert method.metadata is None
+
+
+def test_non_exported_function_has_no_export_metadata():
+    code = "function foo() {}\n"
+    func = next(c for c in chunk_js_ts_file("m.js", code, "javascript") if c.chunk_type == "function")
+    assert func.metadata is None
+
+
+def test_anonymous_default_export_function():
+    code = "export default function() {}\n"
+    func = next(c for c in chunk_js_ts_file("m.js", code, "javascript") if c.chunk_type == "function")
+    assert func.name == "<anonymous>"
+    assert func.metadata["is_default_export"] is True
+
+
+def test_exported_typescript_interface():
+    code = "export interface User {\n  id: number;\n}\n"
+    chunk = next(c for c in chunk_js_ts_file("m.ts", code, "typescript") if c.chunk_type == "type_definition")
+    assert chunk.name == "User"
+    assert chunk.metadata["is_exported"] is True
+
+
+def test_default_exported_arrow_function_and_anonymous_class():
+    funcs = chunk_js_ts_file("m.js", "export default () => 1;\n", "javascript")
+    assert any(c.chunk_type == "function" and c.metadata["is_default_export"] for c in funcs)
+    classes = chunk_js_ts_file("n.js", "export default class {\n  run() {}\n}\n", "javascript")
+    assert any(c.chunk_type == "class" and c.metadata["is_default_export"] for c in classes)
+
+
+def test_default_exported_single_param_arrow_is_anonymous():
+    func = next(c for c in chunk_js_ts_file("m.js", "export default x => x;\n", "javascript") if c.chunk_type == "function")
+    assert func.name == "<anonymous>"

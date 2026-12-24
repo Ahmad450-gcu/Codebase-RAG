@@ -8,6 +8,11 @@ TS_LANGUAGE = Language(tsts.language_typescript())
 _PARSER = {"javascript": Parser(JS_LANGUAGE), "typescript": Parser(TS_LANGUAGE)}
 _FUNCTION_VALUE_TYPES = ("arrow_function", "function_expression")
 _NAME_NODE_TYPES = ("identifier", "property_identifier", "type_identifier")
+_EXPORTABLE_TYPES = (
+    "function_declaration", "lexical_declaration", "variable_declaration",
+    "class_declaration", "interface_declaration", "type_alias_declaration",
+    "function_expression", "arrow_function", "class",
+)
 
 def text(node, source_bytes) -> str:
     return source_bytes[node.start_byte:node.end_byte].decode("utf8")
@@ -16,6 +21,10 @@ def name_of(node, source_bytes) -> str:
     name_node = node.child_by_field_name("name")
     if name_node is None:
         name_node = next((c for c in node.children if c.type in _NAME_NODE_TYPES), None)
+    return text(name_node, source_bytes) if name_node else "<anonymous>"
+
+def expression_name(node, source_bytes) -> str:
+    name_node = node.child_by_field_name("name")
     return text(name_node, source_bytes) if name_node else "<anonymous>"
 
 def field_or_type(node, field_name: str, type_name: str):
@@ -33,7 +42,16 @@ def single_function_declarator(decl_node):
         value = next((c for c in declarators[0].children if c.type in _FUNCTION_VALUE_TYPES), None)
     return declarators[0] if value is not None and value.type in _FUNCTION_VALUE_TYPES else None
 
-def class_chunks(file_path, class_node, source_bytes, language) -> list[Chunk]:
+# export_statement wraps the real declaration; keep the export keywords in the
+# chunk text and record whether it is importable from other files.
+def unwrap_export(node):
+    if node.type != "export_statement":
+        return node, node, None
+    is_default = any(c.type == "default" for c in node.children)
+    inner = next((c for c in node.children if c.type in _EXPORTABLE_TYPES), node)
+    return node, inner, {"is_exported": True, "is_default_export": is_default}
+
+def class_chunks(file_path, class_node, source_bytes, language, class_metadata=None) -> list[Chunk]:
     class_name = name_of(class_node, source_bytes)
     chunks, method_ranges = [], []
     body = field_or_type(class_node, "body", "class_body")
@@ -56,7 +74,7 @@ def class_chunks(file_path, class_node, source_bytes, language) -> list[Chunk]:
         chunks.append(Chunk(
             file_path=file_path, chunk_type="class", name=class_name, parent_class=None,
             language=language, start_line=class_node.start_point[0] + 1,
-            end_line=class_node.end_point[0] + 1, source=shelltext,
+            end_line=class_node.end_point[0] + 1, source=shelltext, metadata=class_metadata,
         ))
     return chunks
 
@@ -71,38 +89,39 @@ def chunk_js_ts_file(file_path: str, source_code: str, language: str) -> list[Ch
     top_level_ranges: list[tuple[int, int]] = []
 
     for node in root.children:
-        if node.type == "function_declaration":
-            chunks.append(Chunk(
-                file_path=file_path, chunk_type="function", name=name_of(node, source_bytes),
-                parent_class=None, language=language,
-                start_line=node.start_point[0] + 1, end_line=node.end_point[0] + 1,
-                source=text(node, source_bytes),
-            ))
-            top_level_ranges.append((node.start_byte, node.end_byte))
+        range_node, inner, export_metadata = unwrap_export(node)
+        start_line, end_line = range_node.start_point[0] + 1, range_node.end_point[0] + 1
 
-        elif node.type in ("lexical_declaration", "variable_declaration"):
-            declarator = single_function_declarator(node)
+        if inner.type in ("function_declaration", "function_expression", "arrow_function"):
+            name = name_of(inner, source_bytes) if inner.type == "function_declaration" else expression_name(inner, source_bytes)
+            chunks.append(Chunk(
+                file_path=file_path, chunk_type="function", name=name,
+                parent_class=None, language=language, start_line=start_line, end_line=end_line,
+                source=text(range_node, source_bytes), metadata=export_metadata,
+            ))
+            top_level_ranges.append((range_node.start_byte, range_node.end_byte))
+
+        elif inner.type in ("lexical_declaration", "variable_declaration"):
+            declarator = single_function_declarator(inner)
             if declarator is not None:
                 chunks.append(Chunk(
                     file_path=file_path, chunk_type="function", name=name_of(declarator, source_bytes),
-                    parent_class=None, language=language,
-                    start_line=node.start_point[0] + 1, end_line=node.end_point[0] + 1,
-                    source=text(node, source_bytes),
+                    parent_class=None, language=language, start_line=start_line, end_line=end_line,
+                    source=text(range_node, source_bytes), metadata=export_metadata,
                 ))
-                top_level_ranges.append((node.start_byte, node.end_byte))
+                top_level_ranges.append((range_node.start_byte, range_node.end_byte))
 
-        elif node.type == "class_declaration":
-            chunks.extend(class_chunks(file_path, node, source_bytes, language))
-            top_level_ranges.append((node.start_byte, node.end_byte))
+        elif inner.type in ("class_declaration", "class"):
+            chunks.extend(class_chunks(file_path, inner, source_bytes, language, class_metadata=export_metadata))
+            top_level_ranges.append((range_node.start_byte, range_node.end_byte))
 
-        elif node.type in ("interface_declaration", "type_alias_declaration"):
+        elif inner.type in ("interface_declaration", "type_alias_declaration"):
             chunks.append(Chunk(
-                file_path=file_path, chunk_type="type_definition", name=name_of(node, source_bytes),
-                parent_class=None, language=language,
-                start_line=node.start_point[0] + 1, end_line=node.end_point[0] + 1,
-                source=text(node, source_bytes),
+                file_path=file_path, chunk_type="type_definition", name=name_of(inner, source_bytes),
+                parent_class=None, language=language, start_line=start_line, end_line=end_line,
+                source=text(range_node, source_bytes), metadata=export_metadata,
             ))
-            top_level_ranges.append((node.start_byte, node.end_byte))
+            top_level_ranges.append((range_node.start_byte, range_node.end_byte))
 
     moduletext = source_with_exclusions(
         source_bytes, root.start_byte, root.end_byte, top_level_ranges

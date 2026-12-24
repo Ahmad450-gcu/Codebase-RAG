@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from typing import Optional
 from tree_sitter import Parser
 from app.chunking.python_chunker import PY_LANGUAGE
+from app.graph.module_index import module_path
 
 PARSER = Parser(PY_LANGUAGE)
 
@@ -35,17 +36,38 @@ def handle_import_statement(node, source_bytes) -> list[ImportBinding]:
                 ))
     return bindings
 
-def handle_import_from_statements(node, source_bytes) -> list[ImportBinding]:
+def resolve_relative_module(relative_node, source_bytes, current_module: str, is_package: bool):
+    prefix = next((c for c in relative_node.children if c.type == "import_prefix"), None)
+    dots = len(text(prefix, source_bytes)) if prefix is not None else 0
+    package_parts = current_module.split(".") if is_package else current_module.split(".")[:-1]
+    if dots - 1 > len(package_parts):
+        return None
+    base = package_parts[:len(package_parts) - (dots - 1)]
+    rest = next((c for c in relative_node.children if c.type == "dotted_name"), None)
+    if rest is not None:
+        base = base + text(rest, source_bytes).split(".")
+    return ".".join(base) if base else None
+
+def handle_import_from_statements(node, source_bytes, file_path=None) -> list[ImportBinding]:
     import_index = next((i for i, c in enumerate(node.children) if c.type == "import"), None)
     if import_index is None:
         return []
     before = node.children[:import_index]
-    if any(c.type == "relative_import" for c in before):
-        return []
-    module_node = next((c for c in before if c.type == "dotted_name"), None)
-    if module_node is None:
-        return []
-    module = text(module_node, source_bytes)
+    relative_node = next((c for c in before if c.type == "relative_import"), None)
+    if relative_node is not None:
+        # relative imports need to know where the importing file lives
+        if file_path is None:
+            return []
+        module = resolve_relative_module(
+            relative_node, source_bytes, module_path(file_path), file_path.endswith("__init__.py"),
+        )
+        if module is None:
+            return []
+    else:
+        module_node = next((c for c in before if c.type == "dotted_name"), None)
+        if module_node is None:
+            return []
+        module = text(module_node, source_bytes)
     bindings = []
     for child in node.children[import_index + 1:]:
         if child.type == "dotted_name":
@@ -69,7 +91,7 @@ def iterate_import_nodes(node):
     for child in node.children:
         yield from iterate_import_nodes(child)
 
-def extract_imports(source_code: str) -> list[ImportBinding]:
+def extract_imports(source_code: str, file_path: str | None = None) -> list[ImportBinding]:
     source_bytes = source_code.encode("utf8")
     root = PARSER.parse(source_bytes).root_node
     bindings: list[ImportBinding] = []
@@ -77,5 +99,5 @@ def extract_imports(source_code: str) -> list[ImportBinding]:
         if node.type == "import_statement":
             bindings.extend(handle_import_statement(node, source_bytes))
         else:
-            bindings.extend(handle_import_from_statements(node, source_bytes))
+            bindings.extend(handle_import_from_statements(node, source_bytes, file_path))
     return bindings

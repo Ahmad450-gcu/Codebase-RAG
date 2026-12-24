@@ -5,5 +5,17 @@ def module_path(relative_path: str) -> str:
         parts = parts[:-1]
     return '.'.join(parts)
 
+# Repos often keep their import root in a subfolder (e.g. backend/app/...), so
+# every unambiguous dotted suffix is indexed too: "app.utils" finds
+# "backend/app/utils.py". Full paths always win over suffixes.
 def build_module_index(python_file_paths: list[str]) -> dict[str, str]:
-    return {module_path(p):p for p in python_file_paths}
+    index = {module_path(p): p for p in python_file_paths}
+    suffix_owners: dict[str, set[str]] = {}
+    for p in python_file_paths:
+        parts = module_path(p).split('.')
+        for i in range(1, len(parts)):
+            suffix_owners.setdefault('.'.join(parts[i:]), set()).add(p)
+    for suffix, owners in suffix_owners.items():
+        if suffix not in index and len(owners) == 1:
+            index[suffix] = next(iter(owners))
+    return index

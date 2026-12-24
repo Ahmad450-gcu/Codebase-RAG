@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Codebase RAG</title>
+  <script>
+    { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -51,7 +54,14 @@
       <input id="api-key" type="password" placeholder="X-API-Key" autocomplete="off">
     </div>
 
-    <p id="status-line" class="models"></p>
+    <div class="rail-foot">
+      <div class="theme" role="radiogroup" aria-label="Theme">
+        <button type="button" role="radio" data-theme-choice="system">System</button>
+        <button type="button" role="radio" data-theme-choice="light">Light</button>
+        <button type="button" role="radio" data-theme-choice="dark">Dark</button>
+      </div>
+      <p id="status-line" class="models"></p>
+    </div>
   </aside>
 
   <main class="main">

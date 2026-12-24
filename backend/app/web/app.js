@@ -640,7 +640,21 @@ function showAddForm(show) {
   if (show) $("repo-source").focus();
 }
 
+function applyTheme(choice) {
+  if (choice === "light" || choice === "dark") {
+    document.documentElement.dataset.theme = choice;
+    localStorage.setItem("theme", choice);
+  } else {
+    delete document.documentElement.dataset.theme;
+    localStorage.removeItem("theme");
+    choice = "system";
+  }
+  document.querySelectorAll("[data-theme-choice]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.themeChoice === choice)));
+}
+
 async function init() {
+  applyTheme(localStorage.getItem("theme"));
+  document.querySelectorAll("[data-theme-choice]").forEach((b) => (b.onclick = () => applyTheme(b.dataset.themeChoice)));
   document.querySelectorAll(".tab").forEach((t) => (t.onclick = () => setSource(t.dataset.source)));
   $("add-repo").onsubmit = addRepository;
   $("ask").onsubmit = ask;

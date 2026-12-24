@@ -80,3 +80,19 @@ def test_cross_file_edge_uses_target_file_for_callee_id():
     )
     graph = build_graph(chunks, [edge])
     assert graph.has_edge(node_id("a.py", "caller"), node_id("b.py", "helper"))
+def test_import_edges_connect_file_nodes():
+    from app.graph.node_id import file_node_id
+    graph = build_graph([chunk("a.py", "f")], [], import_edges=[("a.py", "b.py")])
+    assert graph.has_edge(file_node_id("a.py"), file_node_id("b.py"))
+    assert graph.edges[file_node_id("a.py"), file_node_id("b.py")]["relation"] == "imports"
+
+def test_doc_links_become_documents_edges():
+    section = Chunk(file_path="README.md", chunk_type="section", name="Usage", parent_class=None,
+                    language="markdown", start_line=1, end_line=2, source="")
+    graph = build_graph([section, chunk("m.py", "a")], [], doc_links=[(node_id("README.md", "Usage"), node_id("m.py", "a"))])
+    assert graph.edges[node_id("README.md", "Usage"), node_id("m.py", "a")]["relation"] == "documents"
+
+def test_recursive_call_does_not_create_self_loop():
+    edge = CallEdge(file_path="m.py", caller_name="a", caller_parent_class=None, callee_name="a",
+                    call_type="plain", resolved=True, target_name="a", target_parent_class=None)
+    assert build_graph([chunk("m.py", "a")], [edge]).number_of_edges() == 0

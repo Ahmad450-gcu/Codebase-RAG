@@ -1,0 +1,26 @@
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.12.6
+    volumes:
+      - qdrant-data:/qdrant/storage
+    restart: unless-stopped
+
+  api:
+    build: ./backend
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      ALLOW_LOCAL_PATHS: "false"
+    ports:
+      - "8000:8000"
+    volumes:
+      - api-data:/app/data
+    depends_on:
+      - qdrant
+    restart: unless-stopped
+
+volumes:
+  qdrant-data:
+  api-data:

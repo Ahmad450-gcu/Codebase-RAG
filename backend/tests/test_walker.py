@@ -60,3 +60,12 @@ def test_nonexistent_repo_root_raises(tmp_path: Path):
     import pytest
     with pytest.raises(ValueError):
         list(walk_repository(tmp_path / "does_not_exist"))
+
+def test_ragignore_rules_are_respected(tmp_path: Path):
+    (tmp_path / ".ragignore").write_text("eval/\n")
+    (tmp_path / "eval").mkdir()
+    (tmp_path / "eval" / "questions.json").write_text("{}")
+    (tmp_path / "main.py").write_text("x = 1")
+    paths = relative_paths(tmp_path)
+    assert "main.py" in paths
+    assert "eval/questions.json" not in paths

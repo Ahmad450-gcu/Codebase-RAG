@@ -13,12 +13,16 @@ class FileEntry:
     size_bytes: int
     modified_time: float
 
+# .ragignore uses gitignore syntax for files that belong in git but not in the index
+IGNORE_FILES = (".gitignore", ".ragignore", ".git/info/exclude")
+
 def load_gitignore_spec(repo_root: Path) -> Optional[pathspec.PathSpec]:
-    gitignore_path = repo_root /".gitignore"
-    if not gitignore_path.exists():
-        return None
-    lines = gitignore_path.read_text(errors="ignore").splitlines()
-    return pathspec.PathSpec.from_lines("gitignore", lines)
+    lines = []
+    for name in IGNORE_FILES:
+        path = repo_root / name
+        if path.exists():
+            lines.extend(path.read_text(errors="ignore").splitlines())
+    return pathspec.PathSpec.from_lines("gitignore", lines) if lines else None
 
 def is_probably_binary(path: Path, sniff_bytes: int = 1024) -> bool:
     try:

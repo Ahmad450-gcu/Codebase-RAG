@@ -43,7 +43,7 @@ def test_binary_files_are_skipped_even_outside_ignored_dirs(tmp_path: Path):
 def test_oversized_files_are_skipped(tmp_path: Path, monkeypatch):
     import app.ingestion.walker as walker_module
     monkeypatch.setattr(walker_module, "MAX_FILE_SIZE_BYTES", 10) # temporarily setting Max size to 10kb
-    (tmp_path / "small.py").write_text("x=1")   # only 3 bytes, should be accepted 
+    (tmp_path / "small.py").write_text("x=1")   # only 3 bytes, should be accepted
     (tmp_path / "big.py").write_text("x = 1\n" * 100)  # approx 600 bytes, should be discarded
     result = relative_paths(tmp_path)
     assert "small.py" in result

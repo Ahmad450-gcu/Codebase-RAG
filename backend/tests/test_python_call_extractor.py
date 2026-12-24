@@ -57,10 +57,10 @@ def test_nested_call_in_arguments_is_also_found():
     assert plain_edges == {"outer", "inner"}
 
 def test_module_level_code_is_not_scanned():
-    code = "def helper():\n    pass\n\nhelper()\n" 
+    code = "def helper():\n    pass\n\nhelper()\n"
     chunks = chunk_python_file("m.py", code)
     edges = extract_intra_file_calls("m.py", chunks)
-    assert len(edges) == 0  
+    assert len(edges) == 0
 
 def test_object_name_captured_for_single_level_attribute_call():
     code = "def caller():\n    utils.helper()\n"

@@ -1,5 +1,3 @@
-from dataclasses import dataclass
-from typing import Optional
 import tree_sitter_python as tspython
 from tree_sitter import Language, Parser
 from app.chunking.common import Chunk, source_with_exclusions
@@ -39,7 +37,7 @@ def class_chunks(file_path, range_node, def_node, source_bytes) -> list[Chunk]:
                 continue
             m_range, m_def = unwrap_decorated(child)
             if m_def.type != "function_definition":
-                continue  
+                continue
             chunks.append(definition_chunk(file_path, m_range, m_def, source_bytes, class_name))
             method_ranges.append((m_range.start_byte, m_range.end_byte))
     shell_text = source_with_exclusions(

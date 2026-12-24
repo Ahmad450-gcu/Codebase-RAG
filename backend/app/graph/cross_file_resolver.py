@@ -1,9 +1,9 @@
 from dataclasses import replace # The dataclasses.replace() function creates a new instance of a data class, copying the original object while replacing specific fields with new values. It is the preferred method for modifying instances of frozen (immutable) data classes without changing the original data
-from app.chunking.common import Chunk 
+from app.chunking.common import Chunk
 from app.graph.common import CallEdge
 from app.graph.import_extractor import ImportBinding
 
-def function_names_in_file(file_chunks: dict[str: list[Chunk]], file_path: str) -> set[str]:
+def function_names_in_file(file_chunks: dict[str, list[Chunk]], file_path: str) -> set[str]:
     function_names = set()
     for c in file_chunks.get(file_path, []):
         if c.chunk_type == "function":
@@ -11,7 +11,7 @@ def function_names_in_file(file_chunks: dict[str: list[Chunk]], file_path: str) 
     return function_names
 
 def resolve_python_cross_file_calls(
-        edges: list[CallEdge], file_chunks: dict[str, list[Chunk]], 
+        edges: list[CallEdge], file_chunks: dict[str, list[Chunk]],
         file_import_bindings: dict[str, list[ImportBinding]], module_index: dict[str, str]
         ) -> list[CallEdge]:
     resolved_edges = []
@@ -37,4 +37,4 @@ def resolve_python_cross_file_calls(
              resolved_edges.append(replace(edge, resolved=True, target_name=edge.callee_name, target_parent_class=None, target_file=target_file))
         else:
             resolved_edges.append(edge)
-    return resolved_edges    
+    return resolved_edges

@@ -24,7 +24,7 @@ def test_javascript_and_typescript_variants():
 def test_cpp_variants_including_ambiguous_header():
     assert classify_file(entry("main.cpp")).language == "cpp"
     assert classify_file(entry("main.hpp")).language == "cpp"
-    assert classify_file(entry("legacy.h")).language == "cpp"  
+    assert classify_file(entry("legacy.h")).language == "cpp"
 
 def test_markdown_file_classified_correctly():
     result = classify_file(entry("README.md"))

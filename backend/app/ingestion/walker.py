@@ -1,14 +1,15 @@
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterator, Optional
+from typing import Optional
+from collections.abc import Iterator
 import pathspec
 from app.config import DEFAULT_IGNORED_DIRS, MAX_FILE_SIZE_BYTES
 
 @dataclass(frozen=True)
 class FileEntry:
     absolute_path: Path
-    relative_path: str  
+    relative_path: str
     size_bytes: int
     modified_time: float
 
@@ -24,7 +25,7 @@ def is_probably_binary(path: Path, sniff_bytes: int = 1024) -> bool:
         with open(path, "rb") as f:
             chunk = f.read(sniff_bytes)
     except OSError:
-        return True 
+        return True
     return b"\x00" in chunk
 
 #  walks a repo and yield every FileEntry worth considering for ingestion.
@@ -51,5 +52,5 @@ def walk_repository(repo_root: str | Path) -> Iterator[FileEntry]:
                 continue
             if is_probably_binary(absolute_path):
                 continue
-            
+
             yield FileEntry(absolute_path=absolute_path, relative_path=relative_path, size_bytes=stat.st_size, modified_time=stat.st_mtime,)

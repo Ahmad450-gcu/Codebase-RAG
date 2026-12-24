@@ -1,0 +1,18 @@
+[project]
+name = "codebase-rag"
+version = "1.0.0"
+description = "Structure-aware RAG over multi-language codebases with self-verifying answers"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 130
+target-version = "py311"
+extend-exclude = ["myenv", "data"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP"]
+ignore = ["E501", "E731", "UP007", "UP045"]

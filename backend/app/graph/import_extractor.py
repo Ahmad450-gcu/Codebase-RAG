@@ -21,7 +21,7 @@ def handle_import_statement(node, source_bytes) -> list[ImportBinding]:
         if child.type == 'dotted_name':
             module = text(child, source_bytes)
             if '.' in module:
-                continue 
+                continue
             bindings.append(ImportBinding(local_name=module, target_module=module, imported_name=None))
         elif child.type == "aliased_import":
             module_node = child.child_by_field_name("name") or next(

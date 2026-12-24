@@ -2,7 +2,8 @@
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterator, Optional
+from typing import Optional
+from collections.abc import Iterator
 from app.config import CONFIG_EXTENSIONS, EXTENSION_LANGUAGE_MAP, MARKDOWN_EXTENSIONS
 from app.ingestion.walker import FileEntry, walk_repository
 
@@ -12,7 +13,7 @@ class ClassifiedFile:
     absolute_path: Path
     size_bytes: int
     modified_time: float
-    category: str                  
+    category: str
     language: Optional[str]        # It will be set only when category is code.
 
 def classify_file(entry: FileEntry) -> ClassifiedFile:

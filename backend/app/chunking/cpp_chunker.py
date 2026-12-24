@@ -146,5 +146,5 @@ def chunk_cpp_file(file_path: str, source_code: str) -> list[Chunk]:
             parent_class=None, language="cpp", start_line=root.start_point[0] + 1,
             end_line=root.end_point[0] + 1, source=module_text,
         ))
-        
+
     return chunks

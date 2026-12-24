@@ -44,3 +44,29 @@ def test_results_carry_citations(components, indexed_repo):
 
 def test_unknown_repository_returns_nothing(components, indexed_repo):
     assert make_retriever(components).retrieve(999, "anything") == []
+
+
+def test_test_paths_are_recognised():
+    from app.retrieval.hybrid import is_test_path
+
+    for path in ("tests/test_api.py", "backend/tests/conftest.py", "src/__tests__/app.js",
+                 "pkg/test_utils.py", "src/app.test.ts", "web/button.spec.jsx", "lib/math_test.cpp"):
+        assert is_test_path(path), path
+    for path in ("app/testing_tools.py", "src/contest.py", "latest/app.py"):
+        assert not is_test_path(path), path
+
+
+def test_code_exercised_by_a_test_outranks_the_test(components, tmp_path):
+    from tests.conftest import write_repo
+
+    store, vectors, embedder, graphs, indexer = components
+    repo = write_repo(tmp_path / "r", {
+        "lib/parse.py": "def parse_header_line(line):\n    return line.split(':')\n",
+        "tests/test_parse.py": "from lib.parse import parse_header_line\n\n"
+                               "def test_parse_header_line_splits_on_colon():\n    assert parse_header_line('a:b')\n",
+    })
+    repo_id = store.upsert_repository("r", str(repo))
+    indexer.index(repo_id, repo)
+    results = HybridRetriever(store, vectors, embedder, graphs).retrieve(repo_id, "how is a header line split on colon")
+    names = [r.chunk.name for r in results]
+    assert names.index("parse_header_line") < names.index("test_parse_header_line_splits_on_colon")

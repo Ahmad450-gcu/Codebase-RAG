@@ -26,7 +26,7 @@ class Settings(BaseSettings):
 
     retrieval_top_k: int = 8
     graph_hops: int = 1
-    graph_neighbors_per_seed: int = 4
+    graph_neighbors_per_seed: int = 6
     max_context_chunks: int = 12
     max_corrections: int = 2
 

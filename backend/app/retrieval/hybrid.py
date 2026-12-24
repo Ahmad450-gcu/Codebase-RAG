@@ -6,7 +6,14 @@ from app.indexing.graph_store import GraphStore
 from app.indexing.vector_store import VectorStore
 
 # how much of a seed's score a graph neighbour inherits, per relation
-_RELATION_DECAY = {"callee": 0.85, "caller": 0.8, "documents": 0.8, "documented_by": 0.8}
+_RELATION_DECAY = {"tested": 0.95, "callee": 0.85, "caller": 0.8, "documents": 0.8, "documented_by": 0.8}
+# Test names describe behaviour in plain words, so they outrank the code they
+# test. They are demoted as answers but kept as seeds: the code a test calls
+# is very likely what the question is about.
+TEST_PENALTY = 0.85
+_TEST_PATH_RE = re.compile(
+    r"(^|/)(tests?|__tests__|spec)/|(^|/)test_[^/]*\.py$|_test\.(py|cpp|cc)$|\.(test|spec)\.[jt]sx?$"
+)
 _MULTI_SOURCE_BONUS = 0.05
 _SYMBOL_MATCH_SCORE = 0.9
 _IDENTIFIER_RE = re.compile(r"`([^`]+)`|\b([A-Za-z_][A-Za-z0-9_]*(?:(?:\.|::)[A-Za-z_][A-Za-z0-9_]*)*)\b")
@@ -15,6 +22,9 @@ _STOPWORDS = {
     "function", "method", "class", "file", "code", "work", "works", "used", "use", "call", "calls",
     "called", "return", "returns", "from", "into", "about", "there", "their", "they", "have", "will",
 }
+
+def is_test_path(file_path: str) -> bool:
+    return bool(_TEST_PATH_RE.search(file_path))
 
 @dataclass
 class RetrievedChunk:
@@ -47,7 +57,8 @@ def symbol_candidates(query: str) -> list[tuple[str | None, str]]:
 
 class HybridRetriever:
     def __init__(self, store: MetadataStore, vectors: VectorStore, embedder: Embedder, graphs: GraphStore,
-                 top_k: int = 8, graph_hops: int = 1, neighbors_per_seed: int = 4, max_chunks: int = 12):
+                 top_k: int = 8, graph_hops: int = 1, neighbors_per_seed: int = 4, max_chunks: int = 12,
+                 demote_tests: bool = True):
         self.store = store
         self.vectors = vectors
         self.embedder = embedder
@@ -56,6 +67,7 @@ class HybridRetriever:
         self.graph_hops = graph_hops
         self.neighbors_per_seed = neighbors_per_seed
         self.max_chunks = max_chunks
+        self.demote_tests = demote_tests
 
     def retrieve(self, repo_id: int, query: str, extra_queries: list[str] | None = None,
                  mode: str = "hybrid", top_k: int | None = None, max_chunks: int | None = None) -> list[RetrievedChunk]:
@@ -80,6 +92,8 @@ class HybridRetriever:
         for r in results.values():
             if len(r.sources) > 1:
                 r.score += _MULTI_SOURCE_BONUS * (len(r.sources) - 1)
+            if self.demote_tests and is_test_path(r.node_id.split("::", 1)[0]):
+                r.score *= TEST_PENALTY
         ranked = sorted(results.values(), key=lambda r: r.score, reverse=True)[:max_chunks]
         return self._hydrate(repo_id, ranked)
 
@@ -106,9 +120,10 @@ class HybridRetriever:
         if nid not in graph:
             return []
         out = []
+        from_test = is_test_path(graph.nodes[nid].get("file_path", ""))
         for _, target, data in graph.out_edges(nid, data=True):
             if data.get("relation") == "calls":
-                out.append((target, "callee"))
+                out.append((target, "tested" if from_test else "callee"))
             elif data.get("relation") == "documents":
                 out.append((target, "documents"))
         for source, _, data in graph.in_edges(nid, data=True):

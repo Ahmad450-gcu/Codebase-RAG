@@ -1,0 +1,335 @@
+{
+  "repository": "this repository (Codebase-RAG)",
+  "questions": [
+    {
+      "id": 1,
+      "question": "How are files skipped while walking a repository?",
+      "relevant": [
+        "backend/app/ingestion/walker.py::walk_repository",
+        "backend/app/ingestion/walker.py::load_gitignore_spec",
+        "backend/app/ingestion/walker.py::is_probably_binary"
+      ]
+    },
+    {
+      "id": 2,
+      "question": "How does the system decide whether a file is code, markdown or config?",
+      "relevant": [
+        "backend/app/ingestion/classifier.py::classify_file"
+      ]
+    },
+    {
+      "id": 3,
+      "question": "How is file content hashed for change detection?",
+      "relevant": [
+        "backend/app/ingestion/hashing.py::compute_content_hash"
+      ]
+    },
+    {
+      "id": 4,
+      "question": "How are decorated Python functions handled when chunking?",
+      "relevant": [
+        "backend/app/chunking/python_chunker.py::unwrap_decorated",
+        "backend/app/chunking/python_chunker.py::chunk_python_file"
+      ]
+    },
+    {
+      "id": 5,
+      "question": "How does the Python chunker split a class into separate chunks?",
+      "relevant": [
+        "backend/app/chunking/python_chunker.py::class_chunks",
+        "backend/app/chunking/common.py::source_with_exclusions"
+      ]
+    },
+    {
+      "id": 6,
+      "question": "How is the text of a class computed without the bodies of its methods?",
+      "relevant": [
+        "backend/app/chunking/common.py::source_with_exclusions"
+      ]
+    },
+    {
+      "id": 7,
+      "question": "How are exported JavaScript declarations detected during chunking?",
+      "relevant": [
+        "backend/app/chunking/js_ts_chunker.py::unwrap_export",
+        "backend/app/chunking/js_ts_chunker.py::chunk_js_ts_file"
+      ]
+    },
+    {
+      "id": 8,
+      "question": "How are arrow functions assigned to a const recognised as functions?",
+      "relevant": [
+        "backend/app/chunking/js_ts_chunker.py::single_function_declarator"
+      ]
+    },
+    {
+      "id": 9,
+      "question": "How does the C++ chunker handle template declarations?",
+      "relevant": [
+        "backend/app/chunking/cpp_chunker.py::unwrap_template"
+      ]
+    },
+    {
+      "id": 10,
+      "question": "How are out-of-line C++ method definitions like Foo::bar attributed to their class?",
+      "relevant": [
+        "backend/app/chunking/cpp_chunker.py::extract_name_and_parent",
+        "backend/app/chunking/cpp_chunker.py::function_chunk"
+      ]
+    },
+    {
+      "id": 11,
+      "question": "How are C++ namespaces chunked?",
+      "relevant": [
+        "backend/app/chunking/cpp_chunker.py::namespace_chunks"
+      ]
+    },
+    {
+      "id": 12,
+      "question": "How does markdown chunking avoid treating comments inside code blocks as headers?",
+      "relevant": [
+        "backend/app/chunking/markdown_chunker.py::_find_headers"
+      ]
+    },
+    {
+      "id": 13,
+      "question": "How is the header breadcrumb path built for markdown sections?",
+      "relevant": [
+        "backend/app/chunking/markdown_chunker.py::chunk_markdown_file"
+      ]
+    },
+    {
+      "id": 14,
+      "question": "How are large JSON or TOML config files split into chunks?",
+      "relevant": [
+        "backend/app/chunking/config_chunker.py::chunk_config_file"
+      ]
+    },
+    {
+      "id": 15,
+      "question": "Which function picks the right chunker for a given file?",
+      "relevant": [
+        "backend/app/chunking/dispatcher.py::chunk_file"
+      ]
+    },
+    {
+      "id": 16,
+      "question": "How are Python calls classified as plain, self-method or attribute calls?",
+      "relevant": [
+        "backend/app/graph/python_call_extractor.py::classify_call"
+      ]
+    },
+    {
+      "id": 17,
+      "question": "How are calls within a single Python file resolved to their targets?",
+      "relevant": [
+        "backend/app/graph/python_call_extractor.py::extract_intra_file_calls"
+      ]
+    },
+    {
+      "id": 18,
+      "question": "How does Python cross-file call resolution use import bindings?",
+      "relevant": [
+        "backend/app/graph/cross_file_resolver.py::resolve_python_cross_file_calls"
+      ]
+    },
+    {
+      "id": 19,
+      "question": "How are relative Python imports like from .utils import x resolved?",
+      "relevant": [
+        "backend/app/graph/import_extractor.py::resolve_relative_module",
+        "backend/app/graph/import_extractor.py::handle_import_from_statements"
+      ]
+    },
+    {
+      "id": 20,
+      "question": "How are Python module paths mapped to files when code lives in a subfolder?",
+      "relevant": [
+        "backend/app/graph/module_index.py::build_module_index",
+        "backend/app/graph/module_index.py::module_path"
+      ]
+    },
+    {
+      "id": 21,
+      "question": "How are JavaScript import statements turned into bindings?",
+      "relevant": [
+        "backend/app/graph/js_import_extractor.py::extract_js_imports",
+        "backend/app/graph/js_import_extractor.py::named_import_bindings"
+      ]
+    },
+    {
+      "id": 22,
+      "question": "How is a relative JS import like ./utils resolved to an actual file?",
+      "relevant": [
+        "backend/app/graph/js_module_resolver.py::resolve_relative_import"
+      ]
+    },
+    {
+      "id": 23,
+      "question": "How does a default import get linked to the function that is default-exported?",
+      "relevant": [
+        "backend/app/graph/js_ts_cross_file_resolver.py::resolve_js_ts_cross_file_calls",
+        "backend/app/graph/js_ts_cross_file_resolver.py::default_export_chunk"
+      ]
+    },
+    {
+      "id": 24,
+      "question": "How are C++ #include directives extracted?",
+      "relevant": [
+        "backend/app/graph/cpp_include_resolver.py::extract_includes"
+      ]
+    },
+    {
+      "id": 25,
+      "question": "When a C++ function is declared in a header, how is its definition found?",
+      "relevant": [
+        "backend/app/graph/cpp_include_resolver.py::companion_sources",
+        "backend/app/graph/cpp_include_resolver.py::candidate_files",
+        "backend/app/graph/cpp_include_resolver.py::find_target"
+      ]
+    },
+    {
+      "id": 26,
+      "question": "How are README sections linked to the code they describe?",
+      "relevant": [
+        "backend/app/graph/doc_linker.py::link_docs_to_code",
+        "backend/app/graph/doc_linker.py::mentioned_references"
+      ]
+    },
+    {
+      "id": 27,
+      "question": "How is the networkx graph built from chunks and call edges?",
+      "relevant": [
+        "backend/app/graph/graph_builder.py::build_graph"
+      ]
+    },
+    {
+      "id": 28,
+      "question": "How are graph node ids constructed?",
+      "relevant": [
+        "backend/app/graph/node_id.py::node_id"
+      ]
+    },
+    {
+      "id": 29,
+      "question": "How is the full multi-language repository graph assembled?",
+      "relevant": [
+        "backend/app/graph/repository_graph.py::build_repository_graph"
+      ]
+    },
+    {
+      "id": 30,
+      "question": "What text gets embedded for each chunk?",
+      "relevant": [
+        "backend/app/indexing/embedding_text.py::embedding_text"
+      ]
+    },
+    {
+      "id": 31,
+      "question": "How does the offline hashing embedder turn text into a vector?",
+      "relevant": [
+        "backend/app/indexing/embedder.py::HashingEmbedder._embed",
+        "backend/app/indexing/embedder.py::tokenize"
+      ]
+    },
+    {
+      "id": 32,
+      "question": "How does incremental re-indexing decide which files to re-embed?",
+      "relevant": [
+        "backend/app/indexing/indexer.py::RepositoryIndexer.index"
+      ]
+    },
+    {
+      "id": 33,
+      "question": "What happens when the embedding model or vector size changes?",
+      "relevant": [
+        "backend/app/indexing/indexer.py::RepositoryIndexer.index",
+        "backend/app/indexing/vector_store.py::VectorStore.ensure_collection"
+      ]
+    },
+    {
+      "id": 34,
+      "question": "How are Qdrant point ids derived from chunk ids?",
+      "relevant": [
+        "backend/app/indexing/vector_store.py::point_id"
+      ]
+    },
+    {
+      "id": 35,
+      "question": "How is the code graph persisted to disk and loaded again?",
+      "relevant": [
+        "backend/app/indexing/graph_store.py::GraphStore.save",
+        "backend/app/indexing/graph_store.py::GraphStore.load"
+      ]
+    },
+    {
+      "id": 36,
+      "question": "How does hybrid retrieval expand results through the call graph?",
+      "relevant": [
+        "backend/app/retrieval/hybrid.py::HybridRetriever._expand_graph",
+        "backend/app/retrieval/hybrid.py::HybridRetriever.retrieve"
+      ]
+    },
+    {
+      "id": 37,
+      "question": "How does retrieval find functions that are named directly in the question?",
+      "relevant": [
+        "backend/app/retrieval/hybrid.py::symbol_candidates",
+        "backend/app/retrieval/hybrid.py::HybridRetriever._symbol_matches"
+      ]
+    },
+    {
+      "id": 38,
+      "question": "How does the verifier detect references to functions that do not exist?",
+      "relevant": [
+        "backend/app/rag/verifier.py::AnswerVerifier.check_reference"
+      ]
+    },
+    {
+      "id": 39,
+      "question": "What happens when answer verification fails?",
+      "relevant": [
+        "backend/app/rag/pipeline.py::RagPipeline.correct",
+        "backend/app/rag/pipeline.py::RagPipeline.route_after_verify",
+        "backend/app/rag/prompts.py::correction_feedback"
+      ]
+    },
+    {
+      "id": 40,
+      "question": "How is retrieved context formatted and kept within the LLM budget?",
+      "relevant": [
+        "backend/app/rag/prompts.py::format_context"
+      ]
+    },
+    {
+      "id": 41,
+      "question": "How is the API rate limited?",
+      "relevant": [
+        "backend/app/api/security.py::RateLimiter.check"
+      ]
+    },
+    {
+      "id": 42,
+      "question": "How are git repositories cloned or updated before indexing?",
+      "relevant": [
+        "backend/app/ingestion/git_source.py::clone_or_update",
+        "backend/app/ingestion/git_source.py::validate_git_url"
+      ]
+    },
+    {
+      "id": 43,
+      "question": "How are conversation messages stored and loaded?",
+      "relevant": [
+        "backend/app/db/metadata_store.py::MetadataStore.add_message",
+        "backend/app/db/metadata_store.py::MetadataStore.get_messages"
+      ]
+    },
+    {
+      "id": 44,
+      "question": "How does the server index a repository in the background?",
+      "relevant": [
+        "backend/app/api/routes.py::run_indexing"
+      ]
+    }
+  ]
+}
